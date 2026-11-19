@@ -47,7 +47,7 @@ class Decision(Base):
     __table_args__ = (UniqueConstraint("year", "sequence"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    number: Mapped[str] = mapped_column(String(32), unique=True)  # <sequence>/QĐ-XPHC
+    number: Mapped[str] = mapped_column(String(32))  # <sequence>/QĐ-XPHC: it recurs each year, so (year, sequence) is the key
     year: Mapped[int] = mapped_column(Integer)  # in +07:00
     sequence: Mapped[int] = mapped_column(Integer)
     case_id: Mapped[int] = mapped_column(ForeignKey("review.cases.id"), unique=True)

@@ -77,7 +77,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["issuer_id"], ["review.users.id"], name=op.f("fk_decisions_issuer_id_users")),
         sa.ForeignKeyConstraint(["fine_rule_id"], ["review.fine_rules.id"], name=op.f("fk_decisions_fine_rule_id_fine_rules")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_decisions")),
-        sa.UniqueConstraint("number", name=op.f("uq_decisions_number")),
         sa.UniqueConstraint("case_id", name=op.f("uq_decisions_case_id")),
         sa.UniqueConstraint("year", "sequence", name=op.f("uq_decisions_year")),
         schema="review",

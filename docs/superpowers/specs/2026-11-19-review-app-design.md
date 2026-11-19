@@ -336,7 +336,7 @@ erDiagram
         bigint min_amount
         bigint max_amount }
     decisions { int id PK
-        text number UK
+        text number "recurs each year: year and sequence are unique"
         int year
         int sequence
         int case_id FK "unique"
