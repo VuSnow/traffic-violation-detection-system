@@ -16,6 +16,7 @@ from tvd_review.cameras.routes import router as cameras_router
 from tvd_review.segments.routes import router as segments_router
 from tvd_review.cases.routes import router as cases_router
 from tvd_review.decisions.routes import router as decisions_router
+from tvd_review.stats import router as stats_router
 from tvd_review.db import make_engine, make_session_factory
 from tvd_review.detection import build_detection
 from tvd_review.detection.client import DetectionClient
@@ -55,6 +56,7 @@ def create_app(
     app.include_router(segments_router)
     app.include_router(cases_router)
     app.include_router(decisions_router)
+    app.include_router(stats_router)
     limit = settings.max_upload_mb * 2**20
 
     @app.middleware("http")
