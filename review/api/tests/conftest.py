@@ -18,6 +18,12 @@ from sqlalchemy.orm import Session
 import tvd_review.all_models  # noqa: F401  (puts every table in Base.metadata)
 from tvd_review.db import Base, make_session_factory
 from tvd_review.settings import Settings
+import itertools
+from collections.abc import Callable
+
+from tvd_review.accounts.models import Role, User
+from tvd_review.accounts.passwords import Argon2PasswordHasher, PasswordHasher
+from tvd_review.accounts.service import create_account
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -78,3 +84,28 @@ def db(settings: Settings, engine: Engine) -> Iterator[Session]:
     session = make_session_factory(engine)()
     yield session
     session.close()
+
+
+PASSWORD = "mat-khau-thu-nghiem"
+TITLES = {Role.AUTHORITY: "Trưởng phòng", Role.OFFICER: "Cán bộ"}
+
+
+@pytest.fixture(scope="session")
+def hasher() -> PasswordHasher:
+    return Argon2PasswordHasher()
+
+
+@pytest.fixture
+def make_account(db: Session, hasher: PasswordHasher) -> Callable[..., User]:
+    """Creates and commits an account whose password is PASSWORD."""
+    numbers = itertools.count(1)
+
+    def make(role: Role = Role.OFFICER, username: str | None = None) -> User:
+        user = create_account(
+            db, hasher, username=username or f"{role.value}{next(numbers)}", password=PASSWORD,
+            full_name="Nguyễn Văn Thử", title=TITLES[role], unit="Phòng CSGT (giả lập)", role=role,
+        )
+        db.commit()
+        return user
+
+    return make
