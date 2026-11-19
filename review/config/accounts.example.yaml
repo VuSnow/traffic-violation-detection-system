@@ -1,0 +1,16 @@
+# The shape of the accounts file. Copy it to review/local/accounts.yaml (git-ignored), set real passwords
+# (8 characters at least), then: python -m tvd_review.cli create-accounts review/local/accounts.yaml
+# Everyone here is fictitious: the app is a demo.
+accounts:
+  - username: truongphong
+    password: doi-mat-khau-nay
+    full_name: Nguyễn Văn An
+    title: Trưởng phòng Cảnh sát giao thông
+    unit: Phòng Cảnh sát giao thông – Công an tỉnh Demo
+    role: authority          # người có thẩm quyền: reviews and issues decisions
+  - username: canbo
+    password: doi-mat-khau-nay
+    full_name: Trần Thị Bình
+    title: Cán bộ
+    unit: Phòng Cảnh sát giao thông – Công an tỉnh Demo
+    role: officer            # cán bộ cấp dưới: views only
