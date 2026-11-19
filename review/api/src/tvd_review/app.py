@@ -13,6 +13,8 @@ from tvd_review.accounts.routes import router as accounts_router
 from tvd_review.accounts.sessions import utc_now
 from tvd_review.db import make_engine, make_session_factory
 from tvd_review.settings import Settings
+from tvd_review.health import DatabaseCheck
+from tvd_review.health import router as health_router
 
 
 def create_app(
@@ -35,5 +37,7 @@ def create_app(
     app.state.sessions = make_session_factory(engine)
     app.state.hasher = hasher or Argon2PasswordHasher()
     app.state.clock = clock
+    app.state.checks = [DatabaseCheck(engine)]
     app.include_router(accounts_router)
+    app.include_router(health_router)
     return app
