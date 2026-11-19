@@ -235,3 +235,6 @@ docker/models/
 # data/ remain tracked. Hand-made annotations are versioned.
 data/*
 !data/annotations/
+
+# The review app: real plates and passwords stay on this machine
+review/local/
