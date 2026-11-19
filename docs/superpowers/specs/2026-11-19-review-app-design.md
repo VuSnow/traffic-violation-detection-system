@@ -455,7 +455,7 @@ Following the project's rule, tests run on ai_server_2, then results come back t
   - the import: idempotent after a restart, a refused upload, a failed job, a deleted job folder;
   - plate normalisation, the fine range, decision numbering per year, the amount in Vietnamese words;
   - evidence deleted on rejection; owner data absent from officers' answers.
-- **Web:** Vitest and React Testing Library for the role-dependent menu and actions, the approve form, and the decision page's content.
+- **Web:** Vitest and React Testing Library for the role-dependent menu and actions, the approve form, and the decision page's content. They run on ai_server_2 too, with Node 24 from the conda environment `envs/web` (the server's own Node is 12).
 - **End to end (optional, Section 12):** one Playwright test of the demo flow (upload, wait, approve with a corrected plate, lookup, decide, open the print page) against the compose stack with the recorded client.
 
 ## 12. Parts
@@ -464,7 +464,7 @@ Like the service, the work is split into parts, each ending with working, tested
 
 - **Backend, Parts 6, 7, 8 and 10:** built by the user, in order, from step-by-step plans with the full code of every step, the command to run and the output to expect.
 - **The contract, first:** before either side starts, the assistant writes the API of Section 9 out in full, every request and response with its fields and types, as `review/contract/openapi.yaml`. The backend's plans implement it; the web app generates its TypeScript types from it.
-- **Web app, Part 9:** built by the assistant, directly, with tests. Its plan is a working plan, not a lesson. It starts **at once, in parallel with the backend from Part 6**, against mocked answers of the contract (Mock Service Worker), and switches to each real route as it exists. The web image and its nginx configuration belong to Part 9; Part 10 puts them in the compose project.
+- **Web app, Part 9:** built by the assistant, directly, with tests, in the folder `frontend/` (the user's choice, 2026-11-19). It starts **at once, in parallel with the backend from Part 6**. Its first stage is a static interface: every page works against an in-memory implementation of the `ReviewApi` interface (`frontend/src/api/fixture/`), with fictitious people, plates and a synthetic clip, and keeps the contract's rules the pages depend on (roles, states, `409`, `422`). The second stage adds the HTTP implementation of the same interface, tested against mocked answers of the contract (Mock Service Worker), and switches to it as the real routes exist. The web image and its nginx configuration belong to Part 9; Part 10 puts them in the compose project.
 - **Joining them:** a check compares the OpenAPI document that FastAPI generates with the contract's paths and fields, so a difference shows before the demo, not during it.
 
 | Part | Builds |
@@ -472,7 +472,7 @@ Like the service, the work is split into parts, each ending with working, tested
 | 6. API foundations | The `review/api` package and its settings, PostgreSQL, the models and Alembic migrations, accounts, sessions, roles, the accounts script, `/auth`, `/health` |
 | 7. Intake and processing | Cameras, `DetectionClient` (HTTP, fake, and the recorded client with its export command), `POST /segments` with both callers, the worker (submit, follow, import), segment routes, evidence files |
 | 8. Review, register and decisions | Case routes, approve, reject and plate correction, the audit trail, the register schema and its generator, `VehicleRegistry`, lookup, fine rules, decisions, statistics |
-| 9. The web app | `review/web`: login, layout, dashboard, segments, cases and review, decisions and the print page, cameras, simulator |
+| 9. The web app | `frontend/`: login, layout, dashboard, segments, cases and review, decisions and the print page, cameras, simulator |
 | 10. Deployment and demo | Images, compose, nginx, the `tvd-net` network, the camera simulator script, offline mode on a laptop, the demo database, a demo runbook, the end-to-end test |
 
 **Priorities, for a demo next week.** Four backend parts in a week is tight. What the demo cannot do without comes first; the rest is built only if time is left, and the report can list it as future work.
@@ -542,7 +542,7 @@ sequenceDiagram
 ## 15. Calls made by the assistant
 
 - Stack: React, TypeScript, Vite, Ant Design, TanStack Query on the web; FastAPI, SQLAlchemy 2, Alembic, psycopg 3, httpx2 on the API; PostgreSQL 16.
-- One repository: `review/api`, `review/web`, `review/deploy`, `review/config`, `review/tools`; `review/local` git-ignored. The API package has its own `pyproject.toml` and never imports `tvd`.
+- One repository: `review/api`, `frontend/` (the web app), `review/deploy`, `review/config`, `review/tools`; `review/local` git-ignored. The API package has its own `pyproject.toml` and never imports `tvd`.
 - The worker is a separate process from the API.
 - The API keeps uploads and evidence in its own storage; the worker, not the upload request, sends segments to the detection service.
 - Device intake by one shared key for now; one key per camera is future work.
@@ -560,7 +560,7 @@ sequenceDiagram
 
 ## 16. Left to the builder
 
-- Module layout inside `review/api` and `review/web`.
+- Module layout inside `review/api` and `frontend/`.
 - Exact column types, indexes and constraint names, within Section 8.1.
 - Polling intervals, page sizes, the chart library, within the dashboard's content.
 - The visual detail of each screen, following the WPF app's colours and layout.

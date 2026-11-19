@@ -98,17 +98,17 @@ git switch -c review/part-6
 
 Expected: `Switched to a new branch 'review/part-6'`
 
-- [ ] **Step 2: Keep real plates, passwords and build files out of git**
+- [ ] **Step 2: Keep real plates and passwords out of git**
 
 Append to `.gitignore`:
 
 ```gitignore
 
-# The review app: real plates and passwords stay on this machine; the web app's build files are rebuilt
+# The review app: real plates and passwords stay on this machine
 review/local/
-review/web/node_modules/
-review/web/dist/
 ```
+
+(The web app, in `frontend/`, keeps its own `.gitignore` for `node_modules/` and `dist/`.)
 
 Run: `git check-ignore -v review/local/accounts.yaml`
 Expected: `.gitignore:<line>:review/local/	review/local/accounts.yaml`
