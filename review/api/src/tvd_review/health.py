@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
+from tvd_review.detection.client import DetectionClient
 
 
 class HealthCheck(ABC):
@@ -34,6 +35,19 @@ class DatabaseCheck(HealthCheck):
         except Exception as error:  # any failure is a health problem to report, not to raise
             return f"unreachable: {type(error).__name__}"
         return "ok"
+
+
+class DetectionCheck(HealthCheck):
+    """The detection service. Without it segments wait, and the rest of the app works: so it is not critical."""
+
+    name = "detection"
+    critical = False
+
+    def __init__(self, client: DetectionClient) -> None:
+        self.client = client
+
+    def run(self) -> str:
+        return self.client.health()
 
 
 class Health(BaseModel):
