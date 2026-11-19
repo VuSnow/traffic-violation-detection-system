@@ -2,6 +2,7 @@
 
     python -m tvd_review.cli create-accounts review/local/accounts.yaml   (the shape: review/config/accounts.example.yaml)
     python -m tvd_review.cli load-cameras review/config/cameras.yaml
+    python -m tvd_review.cli load-fine-rules review/config/fine_rules.yaml
     python -m tvd_review.cli export-recording <job id> <video> [--to review/local/recordings]   (no database needed)
 """
 
@@ -26,6 +27,7 @@ from tvd_review.settings import Settings
 from tvd_review.detection.client import DetectionError, JobGone, Refused
 from tvd_review.detection.export import export_recording
 from tvd_review.detection.http import HttpDetectionClient
+from tvd_review.decisions.rules import FineRulesFile, load_fine_rules
 
 Model = TypeVar("Model", bound=BaseModel)
 
@@ -90,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     accounts.add_argument("file", type=Path)
     cameras = commands.add_parser("load-cameras", help="make the cameras table match a YAML file")
     cameras.add_argument("file", type=Path)
+    fine_rules = commands.add_parser("load-fine-rules", help="load the fine rules and the legal bases of a YAML file")
+    fine_rules.add_argument("file", type=Path)
     export = commands.add_parser("export-recording", help="save a finished job of the detection service for the recorded client")
     export.add_argument("job_id")
     export.add_argument("video", type=Path, help="the video the job was made from")
@@ -111,6 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         if accounts_file is None:
             return 2
         return with_database(lambda db: create_accounts(db, Argon2PasswordHasher(), accounts_file.accounts))
+    if args.command == "load-fine-rules":
+        rules_file = read_file(args.file, FineRulesFile)
+        if rules_file is None:
+            return 2
+        return with_database(lambda db: load_fine_rules(db, rules_file))
     cameras_file = read_file(args.file, CamerasFile)
     if cameras_file is None:
         return 2

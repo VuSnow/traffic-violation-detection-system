@@ -1,0 +1,32 @@
+# The fine rules and the legal bases printed on decisions (design, Section 6.5). Starting values from secondary
+# sources on Decree 168/2024/NĐ-CP, in force from 2025-01-01: the team checks them against the official text before
+# the demo. Load with: python -m tvd_review.cli load-fine-rules review/config/fine_rules.yaml
+legal_bases:
+  - "Căn cứ Luật Xử lý vi phạm hành chính ngày 20 tháng 6 năm 2012; Luật sửa đổi, bổ sung một số điều của Luật Xử lý vi phạm hành chính ngày 13 tháng 11 năm 2020;"
+  - "Căn cứ Luật Trật tự, an toàn giao thông đường bộ ngày 27 tháng 6 năm 2024;"
+  - "Căn cứ Nghị định số 168/2024/NĐ-CP ngày 26 tháng 12 năm 2024 của Chính phủ quy định xử phạt vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ;"
+rules:
+  - violation_type: red_light
+    vehicle_category: car
+    provision: Điểm b khoản 9 Điều 6 Nghị định 168/2024/NĐ-CP
+    description: Không chấp hành hiệu lệnh của đèn tín hiệu giao thông
+    min_amount: 18000000
+    max_amount: 20000000
+  - violation_type: red_light
+    vehicle_category: motorcycle
+    provision: Điểm c khoản 7 Điều 7 Nghị định 168/2024/NĐ-CP
+    description: Không chấp hành hiệu lệnh của đèn tín hiệu giao thông
+    min_amount: 4000000
+    max_amount: 6000000
+  - violation_type: wrong_way
+    vehicle_category: car
+    provision: Khoản 9 Điều 6 Nghị định 168/2024/NĐ-CP
+    description: 'Đi ngược chiều của đường một chiều, đi ngược chiều trên đường có biển "Cấm đi ngược chiều"'
+    min_amount: 18000000
+    max_amount: 20000000
+  - violation_type: wrong_way
+    vehicle_category: motorcycle
+    provision: Khoản 7 Điều 7 Nghị định 168/2024/NĐ-CP
+    description: 'Đi ngược chiều của đường một chiều, đi ngược chiều trên đường có biển "Cấm đi ngược chiều"'
+    min_amount: 4000000
+    max_amount: 6000000

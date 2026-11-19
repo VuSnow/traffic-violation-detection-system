@@ -31,6 +31,9 @@ from fastapi.testclient import TestClient
 from tvd_review.app import create_app
 from fakes import CAMERA_KEY, FakeDetectionClient
 from tvd_review.cameras.models import Camera
+import yaml
+
+from tvd_review.decisions.rules import FineRulesFile, load_fine_rules
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -170,3 +173,12 @@ def camera(db: Session) -> Camera:
     db.add(camera)
     db.commit()
     return camera
+
+
+FINE_RULES_FILE = API_DIR.parent / "config" / "fine_rules.yaml"
+
+
+@pytest.fixture
+def fine_rules(db: Session) -> None:
+    """The project's fine rules and legal bases, loaded."""
+    load_fine_rules(db, FineRulesFile.model_validate(yaml.safe_load(FINE_RULES_FILE.read_text(encoding="utf-8"))))
