@@ -25,6 +25,10 @@ from tvd_review.accounts.models import Role, User
 from tvd_review.accounts.passwords import Argon2PasswordHasher, PasswordHasher
 from tvd_review.accounts.service import create_account
 from datetime import datetime, timedelta, timezone
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from tvd_review.app import create_app
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -128,3 +132,25 @@ class FakeClock:
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock(datetime(2026, 11, 19, 8, 0, tzinfo=timezone.utc))
+
+
+@pytest.fixture
+def app(settings: Settings, hasher: PasswordHasher, clock: FakeClock) -> FastAPI:
+    return create_app(settings, hasher=hasher, clock=clock)
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture
+def log_in(client: TestClient) -> Callable[..., None]:
+    """Logs ``client`` in; it keeps the session cookie for the next requests."""
+
+    def go(username: str, password: str = PASSWORD) -> None:
+        response = client.post("/api/auth/login", json={"username": username, "password": password})
+        assert response.status_code == 200, response.text
+
+    return go
