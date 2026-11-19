@@ -1,0 +1,938 @@
+# The review app's API contract (design: docs/superpowers/specs/2026-11-19-review-app-design.md, Section 9).
+# Written before the code. The backend implements it, the web app generates its TypeScript types from it,
+# and review/api/tests/test_contract.py checks that every route the API has matches it: paths, methods,
+# the success status, and the field names of request and response bodies.
+# Field names are snake_case. Times are ISO 8601 with a time zone. Amounts are whole VND.
+openapi: 3.1.0
+info:
+  title: TVD review API
+  version: "1"
+  description: >
+    Intake of camera segments, review of candidate violations, register lookup and penalty decisions.
+    A demo for an academic project: every person, vehicle and decision is fictitious.
+servers:
+  - url: /
+
+security:
+  - session: []
+
+paths:
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      security: []
+      summary: Log in; sets the session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoginRequest"}
+      responses:
+        "200":
+          description: Logged in. The response sets the HttpOnly session cookie.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/Invalid"}
+
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      security: []
+      summary: End the session, if any, and clear the cookie
+      responses:
+        "204": {description: Logged out}
+
+  /api/auth/me:
+    get:
+      operationId: me
+      tags: [auth]
+      summary: The logged-in account
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/health:
+    get:
+      operationId: health
+      tags: [health]
+      security: []
+      summary: Whether the API, its database and the detection service work
+      responses:
+        "200":
+          description: ok, or degraded (the API works, the detection service does not answer)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Health"}
+        "503":
+          description: failing (the database does not answer)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Health"}
+
+  /api/cameras:
+    get:
+      operationId: listCameras
+      tags: [cameras]
+      summary: The app's cameras, with what the detection service knows of each
+      responses:
+        "200":
+          description: The cameras, by id
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Camera"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/segments:
+    post:
+      operationId: uploadSegment
+      tags: [segments]
+      security:
+        - session: []
+        - cameraKey: []
+      summary: Receive one camera segment (the authority's simulator page, or a device with the camera key)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/SegmentUpload"}
+      responses:
+        "202":
+          description: Received; the worker sends it to the detection service
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Segment"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "422": {$ref: "#/components/responses/Invalid"}
+    get:
+      operationId: listSegments
+      tags: [segments]
+      summary: Segments, newest first
+      parameters:
+        - {name: camera_id, in: query, schema: {type: string}}
+        - {name: state, in: query, schema: {$ref: "#/components/schemas/SegmentState"}}
+        - {$ref: "#/components/parameters/Page"}
+        - {$ref: "#/components/parameters/PageSize"}
+      responses:
+        "200":
+          description: One page of segments
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SegmentPage"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/segments/{segment_id}:
+    get:
+      operationId: getSegment
+      tags: [segments]
+      summary: One segment, with its cases
+      parameters:
+        - {$ref: "#/components/parameters/SegmentId"}
+      responses:
+        "200":
+          description: The segment
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SegmentDetail"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/segments/{segment_id}/video:
+    get:
+      operationId: getSegmentVideo
+      tags: [segments]
+      summary: The original video, with HTTP range requests
+      parameters:
+        - {$ref: "#/components/parameters/SegmentId"}
+      responses:
+        "200":
+          description: The video
+          content:
+            video/*:
+              schema: {type: string, format: binary}
+        "206": {description: Part of the video, for a range request}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/cases:
+    get:
+      operationId: listCases
+      tags: [cases]
+      summary: Cases, newest trigger first
+      parameters:
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/CaseStatus"}}
+        - {name: violation_type, in: query, schema: {$ref: "#/components/schemas/ViolationType"}}
+        - {name: camera_id, in: query, schema: {type: string}}
+        - {name: date_from, in: query, description: "First day, inclusive, in +07:00", schema: {type: string, format: date}}
+        - {name: date_to, in: query, description: "Last day, inclusive, in +07:00", schema: {type: string, format: date}}
+        - {name: q, in: query, description: "Part of a plate, confirmed or read by the OCR; compared normalised", schema: {type: string}}
+        - {$ref: "#/components/parameters/Page"}
+        - {$ref: "#/components/parameters/PageSize"}
+      responses:
+        "200":
+          description: One page of cases
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CasePage"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/cases/{case_id}:
+    get:
+      operationId: getCase
+      tags: [cases]
+      summary: One case. Never holds owner data; `decision` is null for an officer
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      responses:
+        "200":
+          description: The case
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Case"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/cases/{case_id}/files/{name}:
+    get:
+      operationId: getCaseFile
+      tags: [cases]
+      summary: One evidence file, with HTTP range requests for the clip
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+        - name: name
+          in: path
+          required: true
+          schema: {$ref: "#/components/schemas/EvidenceFileName"}
+      responses:
+        "200":
+          description: The file (video/mp4, image/jpeg or image/png)
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "206": {description: Part of the clip, for a range request}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/cases/{case_id}/approve:
+    post:
+      operationId: approveCase
+      tags: [review]
+      summary: Confirm the violation and its plate
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ApproveRequest"}
+      responses:
+        "200":
+          description: The case, now approved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Case"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/Invalid"}
+
+  /api/cases/{case_id}/reject:
+    post:
+      operationId: rejectCase
+      tags: [review]
+      summary: Reject a pending case, or withdraw an approved one without a decision; deletes its evidence
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RejectRequest"}
+      responses:
+        "200":
+          description: The case, now rejected
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Case"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/Invalid"}
+
+  /api/cases/{case_id}/plate:
+    put:
+      operationId: correctPlate
+      tags: [review]
+      summary: Correct the confirmed plate of an approved case
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlateRequest"}
+      responses:
+        "200":
+          description: The case, with its new plate
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Case"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/Invalid"}
+
+  /api/cases/{case_id}/owner:
+    get:
+      operationId: lookUpOwner
+      tags: [review]
+      summary: Search the register by the case's confirmed plate (approved or decided cases)
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      responses:
+        "200":
+          description: Found, with the owner, the vehicle and the fine rule; or not found
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/OwnerLookup"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+
+  /api/cases/{case_id}/events:
+    get:
+      operationId: listCaseEvents
+      tags: [review]
+      summary: The case's audit trail, oldest first
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CaseEvent"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/cases/{case_id}/decision:
+    post:
+      operationId: issueDecision
+      tags: [decisions]
+      summary: Issue the penalty decision of an approved case whose owner is found
+      parameters:
+        - {$ref: "#/components/parameters/CaseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DecisionRequest"}
+      responses:
+        "201":
+          description: The decision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Decision"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/Invalid"}
+
+  /api/fine-rules:
+    get:
+      operationId: listFineRules
+      tags: [decisions]
+      summary: The fine rules
+      responses:
+        "200":
+          description: The rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/FineRule"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /api/decisions:
+    get:
+      operationId: listDecisions
+      tags: [decisions]
+      summary: Decisions, newest first
+      parameters:
+        - {$ref: "#/components/parameters/Page"}
+        - {$ref: "#/components/parameters/PageSize"}
+      responses:
+        "200":
+          description: One page of decisions
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DecisionPage"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /api/decisions/{decision_id}:
+    get:
+      operationId: getDecision
+      tags: [decisions]
+      summary: One decision, with everything its print page shows
+      parameters:
+        - name: decision_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: The decision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Decision"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: The dashboard's figures; `decisions` is null for an officer
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Stats"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: tvd_session
+      description: Set by POST /api/auth/login. HttpOnly, SameSite=Strict, valid 8 hours.
+    cameraKey:
+      type: apiKey
+      in: header
+      name: X-Camera-Key
+      description: The devices' shared key, for POST /api/segments only.
+
+  parameters:
+    SegmentId:
+      name: segment_id
+      in: path
+      required: true
+      schema: {type: integer}
+    CaseId:
+      name: case_id
+      in: path
+      required: true
+      schema: {type: integer}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: page_size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+
+  responses:
+    Unauthorized:
+      description: No session, an expired one, wrong credentials, or no valid camera key
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+    Forbidden:
+      description: The account's role may not do this
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+    NotFound:
+      description: No such item, or its file was deleted
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+    Conflict:
+      description: Not allowed in the item's current state (for example a case already reviewed)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+    TooLarge:
+      description: The upload is larger than the limit (4096 MB)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+    Invalid:
+      description: >
+        A value is not acceptable. `detail` is a sentence for checks made by the app (an unknown camera,
+        a plate too short, an amount outside the legal range), or FastAPI's list of field errors.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorMessage"}
+
+  schemas:
+    ErrorMessage:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          description: A sentence in English; the web app shows its own Vietnamese message by status.
+          anyOf:
+            - type: string
+            - type: array
+              items: {type: object}
+
+    # ---------- accounts ----------
+    Role:
+      type: string
+      enum: [authority, officer]
+      description: "authority: người có thẩm quyền (reviews, issues decisions). officer: cán bộ cấp dưới (views only)."
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 64}
+        password: {type: string, minLength: 1, maxLength: 256}
+    Account:
+      type: object
+      required: [id, username, full_name, title, unit, role]
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        full_name: {type: string}
+        title: {type: string, description: "Chức vụ, printed on decisions"}
+        unit: {type: string, description: "Đơn vị, printed on decisions"}
+        role: {$ref: "#/components/schemas/Role"}
+    AccountRef:
+      type: object
+      required: [id, full_name]
+      properties:
+        id: {type: integer}
+        full_name: {type: string}
+
+    # ---------- health ----------
+    Health:
+      type: object
+      required: [status, checks]
+      properties:
+        status: {type: string, enum: [ok, degraded, failing]}
+        checks:
+          type: object
+          description: '"ok", or what is wrong, by check: "database", and from Part 7 "detection"'
+          additionalProperties: {type: string}
+
+    # ---------- cameras ----------
+    Camera:
+      type: object
+      required: [camera_id, name, location, active, in_detection, rules, motion, frame_size]
+      properties:
+        camera_id: {type: string, description: The same id as the detection service's camera file}
+        name: {type: string}
+        location: {type: string, description: "Địa điểm, printed on decisions (fictitious)"}
+        active: {type: boolean}
+        in_detection: {type: boolean, description: Whether the detection service has this camera now}
+        rules:
+          type: array
+          items: {$ref: "#/components/schemas/ViolationType"}
+          description: Empty when the detection service does not have the camera
+        motion:
+          anyOf: [{type: string, enum: [fixed, orb]}, {type: "null"}]
+        frame_size:
+          anyOf:
+            - type: array
+              items: {type: integer}
+              minItems: 2
+              maxItems: 2
+            - type: "null"
+          description: "[width, height]"
+
+    # ---------- segments ----------
+    SegmentState:
+      type: string
+      enum: [received, queued, processing, importing, done, failed]
+    SegmentUpload:
+      type: object
+      required: [video, camera_id, recorded_at]
+      properties:
+        video: {type: string, format: binary}
+        camera_id: {type: string}
+        recorded_at: {type: string, format: date-time, description: The time of the first frame, with its time zone}
+    Segment:
+      type: object
+      required: [id, camera_id, camera_name, recorded_at, original_filename, size_bytes, submitted_via, submitted_by,
+                 state, stage, progress, failure, case_count, created_at, finished_at]
+      properties:
+        id: {type: integer}
+        camera_id: {type: string}
+        camera_name: {type: string}
+        recorded_at: {type: string, format: date-time}
+        original_filename: {type: string}
+        size_bytes: {type: integer}
+        submitted_via: {type: string, enum: [web, device]}
+        submitted_by:
+          anyOf: [{$ref: "#/components/schemas/AccountRef"}, {type: "null"}]
+          description: Null for a device
+        state: {$ref: "#/components/schemas/SegmentState"}
+        stage:
+          anyOf: [{type: string}, {type: "null"}]
+          description: The detection service's stage while processing
+        progress:
+          anyOf: [{type: number, minimum: 0, maximum: 1}, {type: "null"}]
+          description: Frames done over frames in the video, while processing
+        failure:
+          anyOf: [{type: string}, {type: "null"}]
+        case_count: {type: integer}
+        created_at: {type: string, format: date-time}
+        finished_at:
+          anyOf: [{type: string, format: date-time}, {type: "null"}]
+    SegmentDetail:
+      allOf:
+        - {$ref: "#/components/schemas/Segment"}
+        - type: object
+          required: [cases]
+          properties:
+            cases:
+              type: array
+              items: {$ref: "#/components/schemas/CaseSummary"}
+    SegmentPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Segment"}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+
+    # ---------- cases ----------
+    ViolationType:
+      type: string
+      enum: [red_light, wrong_way]
+    CaseStatus:
+      type: string
+      enum: [pending, approved, rejected, decided]
+    PlateStatus:
+      type: string
+      enum: [read, uncertain, unreadable, no_plate_found, not_attempted]
+      description: The OCR's status; only `read` is a plate the OCR is sure of
+    EvidenceFileName:
+      type: string
+      enum: [clip.mp4, before.jpg, entry.jpg, after.jpg, estimated_entry.jpg, first_seen.jpg, plate.png]
+    EvidenceFrame:
+      type: object
+      required: [role, url]
+      properties:
+        role: {type: string, enum: [before, entry, after, estimated_entry, first_seen]}
+        url: {type: string}
+    Evidence:
+      type: object
+      required: [deleted, clip_url, frames, plate_url]
+      properties:
+        deleted: {type: boolean, description: True once the case was rejected and its files deleted}
+        clip_url:
+          anyOf: [{type: string}, {type: "null"}]
+        frames:
+          type: array
+          items: {$ref: "#/components/schemas/EvidenceFrame"}
+        plate_url:
+          anyOf: [{type: string}, {type: "null"}]
+    DecisionRef:
+      type: object
+      required: [id, number]
+      properties:
+        id: {type: integer}
+        number: {type: string}
+    CaseSummary:
+      type: object
+      required: [id, segment_id, camera_id, camera_name, violation_type, vehicle_class, trigger_at, status,
+                 plate, ocr_status, ocr_text, needs_attention, thumbnail_url]
+      properties:
+        id: {type: integer}
+        segment_id: {type: integer}
+        camera_id: {type: string}
+        camera_name: {type: string}
+        violation_type: {$ref: "#/components/schemas/ViolationType"}
+        vehicle_class: {type: string, description: "The detector's class: car, motorcycle, bus, truck or bicycle"}
+        trigger_at: {type: string, format: date-time}
+        status: {$ref: "#/components/schemas/CaseStatus"}
+        plate:
+          anyOf: [{type: string}, {type: "null"}]
+          description: The confirmed plate, normalised; null until approved
+        ocr_status: {$ref: "#/components/schemas/PlateStatus"}
+        ocr_text:
+          anyOf: [{type: string}, {type: "null"}]
+          description: The OCR's text; only a suggestion unless ocr_status is read
+        needs_attention:
+          type: array
+          items: {type: string}
+          description: The service's flags, for example plate_uncertain
+        thumbnail_url:
+          anyOf: [{type: string}, {type: "null"}]
+          description: The image at the trigger; null once the evidence is deleted
+    Case:
+      allOf:
+        - {$ref: "#/components/schemas/CaseSummary"}
+        - type: object
+          required: [event_id, start_at, end_at, why, signal_source, ocr_agreement, plate_source, notes,
+                     reject_reason, reviewer, reviewed_at, evidence, decision]
+          properties:
+            event_id: {type: string}
+            start_at:
+              anyOf: [{type: string, format: date-time}, {type: "null"}]
+            end_at:
+              anyOf: [{type: string, format: date-time}, {type: "null"}]
+            why: {type: string, description: "The service's reason, in English"}
+            signal_source:
+              anyOf: [{type: string, enum: [camera, simulated_overlay]}, {type: "null"}]
+            ocr_agreement:
+              anyOf: [{type: number}, {type: "null"}]
+            plate_source:
+              anyOf: [{type: string, enum: [ocr, reviewer]}, {type: "null"}]
+            notes:
+              anyOf: [{type: string}, {type: "null"}]
+            reject_reason:
+              anyOf: [{type: string}, {type: "null"}]
+            reviewer:
+              anyOf: [{$ref: "#/components/schemas/AccountRef"}, {type: "null"}]
+            reviewed_at:
+              anyOf: [{type: string, format: date-time}, {type: "null"}]
+            evidence: {$ref: "#/components/schemas/Evidence"}
+            decision:
+              anyOf: [{$ref: "#/components/schemas/DecisionRef"}, {type: "null"}]
+              description: Null until decided, and always null for an officer
+    CasePage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/CaseSummary"}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+    ApproveRequest:
+      type: object
+      required: [plate]
+      properties:
+        plate:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: As typed; the API normalises it (A-Z and 0-9, upper case) and needs 5 to 12 characters
+        notes:
+          anyOf: [{type: string, maxLength: 1000}, {type: "null"}]
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 1000}
+    PlateRequest:
+      type: object
+      required: [plate]
+      properties:
+        plate: {type: string, minLength: 1, maxLength: 20}
+    CaseEvent:
+      type: object
+      required: [id, kind, actor, data, at]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [approved, rejected, plate_changed, decision_issued]}
+        actor: {$ref: "#/components/schemas/AccountRef"}
+        data:
+          type: object
+          description: >
+            approved: {plate, plate_source, notes}. rejected: {reason, from_status}.
+            plate_changed: {before, after}. decision_issued: {decision_id, number, amount}.
+          additionalProperties: true
+        at: {type: string, format: date-time}
+
+    # ---------- register ----------
+    VehicleType:
+      type: string
+      enum: [car, bus, truck, motorcycle]
+    Owner:
+      type: object
+      required: [full_name, date_of_birth, id_number, address, phone, email]
+      properties:
+        full_name: {type: string}
+        date_of_birth: {type: string, format: date}
+        id_number: {type: string, description: 12 digits, fictitious}
+        address: {type: string}
+        phone: {type: string}
+        email: {type: string, description: "On example.com, so no real person is ever addressed"}
+    Vehicle:
+      type: object
+      required: [plate, plate_display, vehicle_type, brand, model, color]
+      properties:
+        plate: {type: string, description: Normalised}
+        plate_display: {type: string, description: "For example 30A-123.45"}
+        vehicle_type: {$ref: "#/components/schemas/VehicleType"}
+        brand: {type: string}
+        model: {type: string}
+        color: {type: string}
+    FineRule:
+      type: object
+      required: [id, violation_type, vehicle_category, provision, description, min_amount, max_amount, default_amount]
+      properties:
+        id: {type: integer}
+        violation_type: {$ref: "#/components/schemas/ViolationType"}
+        vehicle_category: {type: string, enum: [car, motorcycle], description: "car covers car, bus and truck"}
+        provision: {type: string, description: "For example Điểm b khoản 9 Điều 6 Nghị định 168/2024/NĐ-CP"}
+        description: {type: string, description: The act, in Vietnamese}
+        min_amount: {type: integer}
+        max_amount: {type: integer}
+        default_amount: {type: integer, description: The middle of the range}
+    OwnerLookup:
+      type: object
+      required: [plate, found, owner, vehicle, fine_rule, warnings]
+      properties:
+        plate: {type: string, description: The confirmed plate searched, normalised}
+        found: {type: boolean}
+        owner:
+          anyOf: [{$ref: "#/components/schemas/Owner"}, {type: "null"}]
+        vehicle:
+          anyOf: [{$ref: "#/components/schemas/Vehicle"}, {type: "null"}]
+        fine_rule:
+          anyOf: [{$ref: "#/components/schemas/FineRule"}, {type: "null"}]
+          description: The rule for this violation and the register's vehicle category; null if not found or none applies
+        warnings:
+          type: array
+          items: {type: string, enum: [vehicle_type_mismatch, no_fine_rule]}
+
+    # ---------- decisions ----------
+    DecisionRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: {type: integer, description: "VND, within the fine rule's range"}
+    Issuer:
+      type: object
+      required: [full_name, title, unit]
+      properties:
+        full_name: {type: string}
+        title: {type: string}
+        unit: {type: string}
+    DecisionViolation:
+      type: object
+      required: [case_id, event_id, violation_type, description, trigger_at, camera_id, camera_name, location, plate]
+      properties:
+        case_id: {type: integer}
+        event_id: {type: string}
+        violation_type: {$ref: "#/components/schemas/ViolationType"}
+        description: {type: string, description: "The act, in Vietnamese, from the fine rule"}
+        trigger_at: {type: string, format: date-time}
+        camera_id: {type: string}
+        camera_name: {type: string}
+        location: {type: string}
+        plate: {type: string}
+    Decision:
+      type: object
+      required: [id, number, issued_at, issuer, owner, vehicle, violation, provision, amount, amount_in_words,
+                 legal_bases, demo_notice]
+      properties:
+        id: {type: integer}
+        number: {type: string, description: "<sequence>/QĐ-XPHC, the sequence counted per year"}
+        issued_at: {type: string, format: date-time}
+        issuer: {$ref: "#/components/schemas/Issuer"}
+        owner: {$ref: "#/components/schemas/Owner"}
+        vehicle: {$ref: "#/components/schemas/Vehicle"}
+        violation: {$ref: "#/components/schemas/DecisionViolation"}
+        provision: {type: string}
+        amount: {type: integer}
+        amount_in_words: {type: string, description: "In Vietnamese, for example: Mười chín triệu đồng"}
+        legal_bases:
+          type: array
+          items: {type: string}
+        demo_notice: {type: string, description: "BẢN DEMO – KHÔNG CÓ GIÁ TRỊ PHÁP LÝ"}
+    DecisionSummary:
+      type: object
+      required: [id, number, issued_at, case_id, owner_name, plate, violation_type, amount]
+      properties:
+        id: {type: integer}
+        number: {type: string}
+        issued_at: {type: string, format: date-time}
+        case_id: {type: integer}
+        owner_name: {type: string}
+        plate: {type: string}
+        violation_type: {$ref: "#/components/schemas/ViolationType"}
+        amount: {type: integer}
+    DecisionPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/DecisionSummary"}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+
+    # ---------- statistics ----------
+    CameraCount:
+      type: object
+      required: [camera_id, camera_name, count]
+      properties:
+        camera_id: {type: string}
+        camera_name: {type: string}
+        count: {type: integer}
+    DayCount:
+      type: object
+      required: [date, count]
+      properties:
+        date: {type: string, format: date, description: A day in +07:00}
+        count: {type: integer}
+    DecisionTotals:
+      type: object
+      required: [count, total_amount]
+      properties:
+        count: {type: integer}
+        total_amount: {type: integer}
+    Stats:
+      type: object
+      required: [cases_by_status, cases_by_type, cases_by_camera, cases_per_day, segments_in_progress, decisions]
+      properties:
+        cases_by_status:
+          type: object
+          required: [pending, approved, rejected, decided]
+          properties:
+            pending: {type: integer}
+            approved: {type: integer}
+            rejected: {type: integer}
+            decided: {type: integer}
+        cases_by_type:
+          type: object
+          required: [red_light, wrong_way]
+          properties:
+            red_light: {type: integer}
+            wrong_way: {type: integer}
+        cases_by_camera:
+          type: array
+          items: {$ref: "#/components/schemas/CameraCount"}
+        cases_per_day:
+          type: array
+          items: {$ref: "#/components/schemas/DayCount"}
+          description: The last 14 days, oldest first, days without cases included
+        segments_in_progress: {type: integer, description: "Segments received, queued, processing or importing"}
+        decisions:
+          anyOf: [{$ref: "#/components/schemas/DecisionTotals"}, {type: "null"}]
+          description: Null for an officer
