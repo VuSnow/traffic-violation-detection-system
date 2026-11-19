@@ -11,14 +11,19 @@ from fastapi import FastAPI
 from tvd_review.accounts.passwords import Argon2PasswordHasher, PasswordHasher
 from tvd_review.accounts.routes import router as accounts_router
 from tvd_review.accounts.sessions import utc_now
+from tvd_review.cameras.routes import router as cameras_router
 from tvd_review.db import make_engine, make_session_factory
-from tvd_review.settings import Settings
+from tvd_review.detection import build_detection
+from tvd_review.detection.client import DetectionClient
 from tvd_review.health import DatabaseCheck
 from tvd_review.health import router as health_router
+from tvd_review.settings import Settings
+from tvd_review.storage import Storage
 
 
 def create_app(
-    settings: Settings, hasher: PasswordHasher | None = None, clock: Callable[[], datetime] = utc_now
+    settings: Settings, hasher: PasswordHasher | None = None, clock: Callable[[], datetime] = utc_now,
+    detection: DetectionClient | None = None,
 ) -> FastAPI:
     engine = make_engine(settings.database_url)
 
@@ -37,7 +42,10 @@ def create_app(
     app.state.sessions = make_session_factory(engine)
     app.state.hasher = hasher or Argon2PasswordHasher()
     app.state.clock = clock
+    app.state.detection = detection or build_detection(settings)
+    app.state.storage = Storage(settings.storage_dir)
     app.state.checks = [DatabaseCheck(engine)]
     app.include_router(accounts_router)
     app.include_router(health_router)
+    app.include_router(cameras_router)
     return app

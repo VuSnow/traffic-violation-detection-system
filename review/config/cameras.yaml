@@ -1,0 +1,13 @@
+# The review app's cameras: the same ids as the detection service's camera files (configs/cameras/), with the name
+# the interface shows and the location printed on decisions. The locations are fictitious.
+# Load it with: python -m tvd_review.cli load-cameras review/config/cameras.yaml
+cameras:
+  - camera_id: rlr_occasions-C
+    name: Camera C – Ngã tư Hoà Bình
+    location: Ngã tư Hoà Bình – Lê Lợi, phường Trung Tâm, Thành phố Demo
+  - camera_id: traffic_video_modified
+    name: Camera nút giao Trần Phú
+    location: Nút giao Trần Phú – Nguyễn Trãi, phường Hải Châu Mới, Thành phố Demo
+  - camera_id: video-test
+    name: Camera đường Võ Văn Kiệt
+    location: Đường Võ Văn Kiệt, đoạn qua cầu Số 3, Thành phố Demo

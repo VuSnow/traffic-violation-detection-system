@@ -29,6 +29,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tvd_review.app import create_app
+from fakes import CAMERA_KEY, FakeDetectionClient
+from tvd_review.cameras.models import Camera
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -76,9 +78,9 @@ def alembic_cfg(database_url: str) -> Config:
 
 
 @pytest.fixture
-def settings(database_url: str, engine: Engine) -> Iterator[Settings]:
-    """The settings of a test API, on the test database. After the test, every table is emptied."""
-    yield Settings(database_url=database_url, _env_file=None)
+def settings(database_url: str, engine: Engine, tmp_path: Path) -> Iterator[Settings]:
+    """The settings of a test API, on the test database, with its own storage folder. After the test, every table is emptied."""
+    yield Settings(database_url=database_url, storage_dir=tmp_path / "storage", camera_key=CAMERA_KEY, _env_file=None)
     tables = ", ".join(table.fullname for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
@@ -135,8 +137,8 @@ def clock() -> FakeClock:
 
 
 @pytest.fixture
-def app(settings: Settings, hasher: PasswordHasher, clock: FakeClock) -> FastAPI:
-    return create_app(settings, hasher=hasher, clock=clock)
+def app(settings: Settings, hasher: PasswordHasher, clock: FakeClock, detection: FakeDetectionClient) -> FastAPI:
+    return create_app(settings, hasher=hasher, clock=clock, detection=detection)
 
 
 @pytest.fixture
@@ -154,3 +156,17 @@ def log_in(client: TestClient) -> Callable[..., None]:
         assert response.status_code == 200, response.text
 
     return go
+
+
+@pytest.fixture
+def detection() -> FakeDetectionClient:
+    return FakeDetectionClient()
+
+
+@pytest.fixture
+def camera(db: Session) -> Camera:
+    """The camera the fake detection service has."""
+    camera = Camera(camera_id="cam-a", name="Camera A", location="Ngã tư thử nghiệm", active=True)
+    db.add(camera)
+    db.commit()
+    return camera
