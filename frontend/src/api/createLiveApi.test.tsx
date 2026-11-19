@@ -84,3 +84,54 @@ describe('the interface on the real /api/auth', () => {
     expect(await screen.findByLabelText('Tên đăng nhập')).toBeInTheDocument()
   })
 })
+
+const CAMERA = {
+  camera_id: 'cam-real', name: 'Camera thật', location: 'Ngã tư thật', active: true,
+  in_detection: true, rules: ['red_light'], motion: 'fixed', frame_size: [1280, 720],
+}
+
+function segment(id: number, state: string) {
+  return {
+    id, camera_id: 'cam-real', camera_name: 'Camera thật', recorded_at: '2026-11-19T07:00:00Z', original_filename: 'real.mp4',
+    size_bytes: 2048, submitted_via: 'web', submitted_by: { id: 7, full_name: OFFICER.full_name }, state, stage: null,
+    progress: null, failure: null, case_count: 0, created_at: '2026-11-19T07:05:00Z', finished_at: null,
+  }
+}
+
+function renderLiveAt(path: string, account: Account) {
+  server.use(http.get('/api/auth/me', () => HttpResponse.json(account)))
+  const events = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App api={createLiveApi({ fixture: { now: () => NOW, latencyMs: 0 } })} />
+    </MemoryRouter>,
+  )
+  return events
+}
+
+describe('the interface on the real segment routes (Part 7)', () => {
+  it('lists the segments the API has', async () => {
+    server.use(http.get('/api/segments', () => HttpResponse.json({ items: [segment(41, 'received')], total: 1, page: 1, page_size: 20 })))
+    renderLiveAt('/segments', OFFICER)
+    expect(await screen.findByText('Video #41')).toBeInTheDocument()
+    expect(screen.getByText('Camera thật')).toBeInTheDocument()
+  })
+
+  it('lists the cameras the API has', async () => {
+    server.use(http.get('/api/cameras', () => HttpResponse.json([CAMERA])))
+    renderLiveAt('/cameras', OFFICER)
+    expect(await screen.findByText('Camera thật')).toBeInTheDocument()
+  })
+
+  it('sends a segment from the simulator page through the API', async () => {
+    server.use(
+      http.get('/api/cameras', () => HttpResponse.json([CAMERA])),
+      http.post('/api/segments', () => HttpResponse.json(segment(42, 'received'), { status: 202 })),
+    )
+    const events = renderLiveAt('/simulator', { ...OFFICER, role: 'authority' })
+    await screen.findByRole('button', { name: /Gửi video/ })
+    await events.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['clip'], 'real.mp4', { type: 'video/mp4' }))
+    await events.click(screen.getByRole('button', { name: /Gửi video/ }))
+    expect(await screen.findByRole('link', { name: 'Xem Video #42' })).toHaveAttribute('href', '/segments/42')
+  })
+})

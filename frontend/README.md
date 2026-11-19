@@ -4,8 +4,9 @@ The web interface of the violation review system: Part 9 of `docs/superpowers/sp
 It speaks the API written in `review/contract/openapi.yaml`.
 
 **Current stage.** Every page works against an in-memory API (`src/api/fixture/`) with fictitious people, plates and
-cases, and a synthetic clip. In live mode, the operations the review API already has go to it instead: so far login,
-logout and the account (`/api/auth`, Part 6). The rest follows route by route as Parts 7 and 8 land.
+cases, and a synthetic clip. In live mode, the operations the review API already has go to it instead: login, logout
+and the account (Part 6), the cameras, the segments, their videos and the upload of the simulator page (Part 7). The
+cases, the register and the decisions follow with Part 8; until then, a real segment's cases link to the fixture's.
 
 ## Run it
 

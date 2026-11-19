@@ -6,7 +6,8 @@ import type { Account } from './types'
 
 /**
  * The interface while the review API is built: the routes it has go to it, the others to the fixture. The fixture
- * acts for an account of the same role as the real one, so its pages follow the real role.
+ * acts for an account of the same role as the real one, so its pages follow the real role. So far the API has the
+ * accounts (Part 6), the cameras and the segments (Part 7); the cases, the register and the decisions are Part 8's.
  */
 export function createLiveApi(options: { origin?: string; fixture?: Omit<FixtureOptions, 'session' | 'user'> } = {}): ReviewApi {
   let fixtureUser: string | null = null
@@ -28,5 +29,10 @@ export function createLiveApi(options: { origin?: string; fixture?: Omit<Fixture
       await real.logout()
       fixtureUser = null
     },
+    cameras: real.cameras,
+    segments: real.segments,
+    segment: real.segment,
+    segmentVideoUrl: real.segmentVideoUrl,
+    uploadSegment: real.uploadSegment,
   }
 }
