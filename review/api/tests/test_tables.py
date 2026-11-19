@@ -34,3 +34,49 @@ def test_only_the_two_roles_are_stored(db):
     db.add(User(username="ai", password_hash="x", full_name="A", title="B", unit="C", role="admin"))
     with pytest.raises(IntegrityError, match="ck_users_role_known"):
         db.commit()
+
+
+from datetime import datetime, timezone
+
+from tvd_review.cameras.models import Camera
+from tvd_review.cases.models import Case
+from tvd_review.segments.models import Segment
+
+T0 = datetime(2026, 11, 19, 7, 0, tzinfo=timezone.utc)
+
+
+def a_camera_and_segment(db, **fields):
+    db.add(Camera(camera_id="cam-a", name="Camera A", location="Ngã tư thử nghiệm", active=True))
+    segment = Segment(camera_id="cam-a", recorded_at=T0, original_filename="a.mp4", submitted_via="web", created_at=T0, **fields)
+    db.add(segment)
+    return segment
+
+
+def a_case(segment, **fields):
+    values = dict(
+        segment_id=segment.id, event_id="evt-1", violation_type="red_light", vehicle_class="car", trigger_at=T0,
+        why="Crossed the stop line", ocr_status="read", record={},
+    )
+    return Case(**{**values, **fields})
+
+
+def test_a_segment_state_must_be_known(db):
+    a_camera_and_segment(db, state="lost")
+    with pytest.raises(IntegrityError, match="ck_segments_state_known"):
+        db.commit()
+
+
+def test_an_event_is_imported_once(db):
+    segment = a_camera_and_segment(db)
+    db.flush()
+    db.add_all([a_case(segment), a_case(segment)])
+    with pytest.raises(IntegrityError, match="uq_cases_event_id"):
+        db.commit()
+
+
+def test_a_case_status_must_be_known(db):
+    segment = a_camera_and_segment(db)
+    db.flush()
+    db.add(a_case(segment, status="maybe"))
+    with pytest.raises(IntegrityError, match="ck_cases_status_known"):
+        db.commit()
