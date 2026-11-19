@@ -15,6 +15,7 @@ from tvd_review.db import Base
 from tvd_review.segments.models import Segment
 
 STATUSES = ("pending", "approved", "rejected", "decided")
+EVENT_KINDS = ("approved", "rejected", "plate_changed", "decision_issued")
 
 
 class Case(Base):
@@ -50,3 +51,19 @@ class Case(Base):
 
     segment: Mapped[Segment] = relationship(lazy="joined")
     reviewer: Mapped[User | None] = relationship(lazy="joined")
+
+
+class CaseEvent(Base):
+    """One act on a case, for audit (design, Section 6.3): who, when, what, and its data."""
+
+    __tablename__ = "case_events"
+    __table_args__ = (CheckConstraint("kind IN ('approved', 'rejected', 'plate_changed', 'decision_issued')", name="kind_known"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("review.cases.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("review.users.id"))
+    kind: Mapped[str] = mapped_column(String(16))
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    actor: Mapped[User] = relationship(lazy="joined")

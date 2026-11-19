@@ -80,3 +80,38 @@ def test_a_case_status_must_be_known(db):
     db.add(a_case(segment, status="maybe"))
     with pytest.raises(IntegrityError, match="ck_cases_status_known"):
         db.commit()
+
+
+from datetime import date
+
+from sqlalchemy import inspect as inspect_tables
+
+from tvd_review.decisions.models import FineRule
+from tvd_review.registry.models import Owner, Vehicle
+
+
+def an_owner(number):
+    return Owner(
+        full_name="Lê Văn Chủ", date_of_birth=date(1985, 3, 12), id_number=f"00108500{number:04d}",
+        address="Số 1 đường Thử, Thành phố Demo", phone="0912 345 678", email=f"chu{number}@example.com",
+    )
+
+
+def test_the_register_lives_in_its_own_schema(engine):
+    assert sorted(inspect_tables(engine).get_table_names(schema="registry")) == ["owners", "vehicles"]
+
+
+def test_a_plate_is_registered_once(db):
+    owner = an_owner(1)
+    db.add(owner)
+    db.flush()
+    for _ in range(2):
+        db.add(Vehicle(plate="TEST1234", plate_display="TEST1234", vehicle_type="car", brand="Toyota", model="Vios", color="Trắng", owner_id=owner.id))
+    with pytest.raises(IntegrityError, match="uq_vehicles_plate"):
+        db.commit()
+
+
+def test_a_fine_range_must_make_sense(db):
+    db.add(FineRule(violation_type="red_light", vehicle_category="car", provision="Điều 6", description="d", min_amount=20, max_amount=10))
+    with pytest.raises(IntegrityError, match="ck_fine_rules_range_valid"):
+        db.commit()
