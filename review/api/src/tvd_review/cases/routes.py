@@ -26,6 +26,7 @@ from tvd_review.cases.models import CaseEvent
 from tvd_review.cases.review import Conflict, Invalid, approve, correct_plate, reject
 from tvd_review.cases.schemas import ApproveRequest, CaseEventOut, PlateRequest, RejectRequest
 from tvd_review.dependencies import Authority
+from tvd_review.registry.lookup import OwnerLookupOut, look_up
 
 router = APIRouter(tags=["cases"])
 
@@ -136,3 +137,13 @@ def case_events(case_id: int, db: Db, user: CurrentUser) -> list[CaseEventOut]:
     found_case(db, case_id)
     events = db.scalars(select(CaseEvent).where(CaseEvent.case_id == case_id).order_by(CaseEvent.at, CaseEvent.id)).all()
     return [CaseEventOut.of(event) for event in events]
+
+
+@router.get("/api/cases/{case_id}/owner", response_model=OwnerLookupOut, responses=error_responses(401, 403, 404, 409))
+def case_owner(case_id: int, db: Db, user: Authority) -> OwnerLookupOut:
+    """The register's answer for the case's confirmed plate: for the authority only (design, Section 6.4)."""
+    case = found_case(db, case_id)
+    try:
+        return look_up(db, case)
+    except Conflict as error:
+        raise HTTPException(409, str(error)) from None

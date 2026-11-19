@@ -24,6 +24,7 @@ ACCESS = {
     ("POST", "/api/cases/{case_id}/reject"): "authority",
     ("PUT", "/api/cases/{case_id}/plate"): "authority",
     ("GET", "/api/cases/{case_id}/events"): "logged_in",
+    ("GET", "/api/cases/{case_id}/owner"): "authority",
 }
 PROTECTED = {"logged_in", "authority", "authority_or_device"}
 AUTHORITY_ONLY = {"authority", "authority_or_device"}
