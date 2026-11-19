@@ -12,7 +12,7 @@
 
 **Who builds it:** the user, step by step: every step gives the full code, the command to run, and the output to expect. Every command is run from the project folder on this machine; tests run on ai_server_2 through `scripts/server.sh`, as for the service.
 
-**Status:** written on 2026-11-19 while the VPN to ai_server_2 was down, so its code has **not been run yet**. The package versions it assumes are the newest on PyPI that day: fastapi 0.165.0, sqlalchemy 2.1.9, alembic 1.20.1, psycopg 3.3.9, pydantic 2.14.3, pydantic-settings 2.16.3, pwdlib 0.4.2, httpx 0.28.1, pytest 9.2.0, pyyaml 6.0.3, uvicorn 0.54.0.
+**Status:** run on ai_server_2 on 2026-11-19, task by task, from this plan's own code blocks, in a separate folder (`plan_check6`) with its own environment and database container, since removed. Every failing run and every passing run gave the output written here, 45 tests at the end. Three things were fixed after that run: the tests use `httpx2` (Starlette 1.10 deprecates `httpx` in its test client), `test_access.py` reads the routes from the OpenAPI document (FastAPI 0.165 no longer lists included routes in `app.routes`), and `alembic.ini`'s log format has single `%`. The versions installed then: fastapi 0.165.0, starlette 1.10.0, sqlalchemy 2.1.9, alembic 1.20.1, psycopg 3.3.9, pydantic 2.14.3, pydantic-settings 2.16.3, pwdlib 0.4.2, httpx2 2.16.2, pytest 9.2.0, pyyaml 6.0.3, uvicorn 0.54.0, on Python 3.11.18.
 
 ## Global Constraints
 
@@ -253,7 +253,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3", "httpx>=0.28"]
+dev = ["pytest>=8.3", "httpx2>=2.16"]  # Starlette's test client prefers httpx2; with httpx it warns
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -669,7 +669,7 @@ level = NOTSET
 formatter = generic
 
 [formatter_generic]
-format = %%(levelname)-5.5s [%%(name)s] %%(message)s
+format = %(levelname)-5.5s [%(name)s] %(message)s
 ```
 
 `review/api/migrations/env.py`:
@@ -1793,8 +1793,6 @@ git commit -m "Report the review API's health"
 
 import re
 
-from fastapi.routing import APIRoute
-
 from tvd_review.accounts.models import Role
 from tvd_review.dependencies import Authority
 
@@ -1809,7 +1807,13 @@ AUTHORITY_ONLY = {"authority", "authority_or_device"}
 
 
 def routes(app):
-    return {(method, route.path) for route in app.routes if isinstance(route, APIRoute) for method in route.methods}
+    """The API's routes, read from its OpenAPI document: FastAPI keeps included routers as private objects."""
+    return {
+        (method.upper(), path)
+        for path, item in app.openapi()["paths"].items()
+        for method in item
+        if method in ("get", "post", "put", "patch", "delete")
+    }
 
 
 def call(client, method, path):

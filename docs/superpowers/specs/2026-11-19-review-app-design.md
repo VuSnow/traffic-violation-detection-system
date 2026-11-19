@@ -85,7 +85,7 @@ flowchart LR
     end
     REC[Future recorder /<br/>camera simulator script]
     subgraph ai_server_2 [ai_server_2, Docker]
-        N[nginx<br/>static files + /api proxy<br/>127.0.0.1:8050]
+        N[nginx<br/>static files + /api proxy<br/>127.0.0.1:8060]
         API[review-api<br/>FastAPI]
         WK[review-worker<br/>background loop]
         DB[(PostgreSQL<br/>schemas: review, registry)]
@@ -106,7 +106,7 @@ flowchart LR
 |---|---|---|
 | `review-web` | The single-page app, in Vietnamese | React, TypeScript, Vite, Ant Design (with its `vi_VN` locale), TanStack Query, React Router |
 | `nginx` | Serves the built app and proxies `/api` to `review-api`, so the browser sees one origin | nginx |
-| `review-api` | REST API: login, intake, cases, review, register lookup, decisions, statistics | FastAPI, SQLAlchemy 2, Alembic, psycopg 3, httpx |
+| `review-api` | REST API: login, intake, cases, review, register lookup, decisions, statistics | FastAPI, SQLAlchemy 2, Alembic, psycopg 3, httpx2 |
 | `review-worker` | Sends received segments to the detection service, follows their jobs, imports the results | Same Python package as `review-api`, its own process |
 | `review-db` | The app's data, and the simulated register in its own schema | PostgreSQL 16 |
 | `tvd-service` | Finds candidates, as today | Existing container |
@@ -436,7 +436,7 @@ Prefix `/api`. JSON, except uploads and files. Errors are `{"detail": "..."}`. F
 - **Images.** `review-api` and `review-worker` share one Python image (no GPU). `review-web` is nginx with the built app and the proxy configuration.
 - **Compose.** `review/deploy/compose.yaml` runs nginx, the API, the worker and PostgreSQL, with volumes for the database and the storage. Settings and secrets come from an `.env` file that is git-ignored, with a committed `.env.example`.
 - **Reaching the detection service.** It stays a container managed by `scripts/deploy.sh`. That script also attaches it to a Docker network, `tvd-net`, which the compose project joins, so the worker calls `http://tvd-service:8040` and the service's port stays private.
-- **Access.** nginx publishes `127.0.0.1:8050` on ai_server_2. The demo machine opens an SSH tunnel (`ssh -L 8050:127.0.0.1:8050 …`) and browses `http://localhost:8050`.
+- **Access.** nginx publishes `127.0.0.1:8060` on ai_server_2 (8050 is taken there by another service). The demo machine opens an SSH tunnel (`ssh -L 8060:127.0.0.1:8060 …`) and browses `http://localhost:8060`.
 - **Camera simulator script.** `review/tools/camera_simulator.py` takes a camera id and one of its existing clips, and sends that whole clip to `POST /api/segments` with the device key, again every given interval, with `recorded_at` moved forward by the interval each time. It shows the automatic intake in the demo. It does not cut a video into pieces, because the existing cameras cannot take pieces:
   - `traffic_video_modified` and `video-test` are moving cameras whose geometry is measured on one frame of the whole clip (frames 357 and 450). A shorter piece is refused, and a piece starting elsewhere would be aligned to the wrong image;
   - `rlr_occasions-C` is one 7 s view cut from a compilation of different views.
@@ -541,7 +541,7 @@ sequenceDiagram
 
 ## 15. Calls made by the assistant
 
-- Stack: React, TypeScript, Vite, Ant Design, TanStack Query on the web; FastAPI, SQLAlchemy 2, Alembic, psycopg 3, httpx on the API; PostgreSQL 16.
+- Stack: React, TypeScript, Vite, Ant Design, TanStack Query on the web; FastAPI, SQLAlchemy 2, Alembic, psycopg 3, httpx2 on the API; PostgreSQL 16.
 - One repository: `review/api`, `review/web`, `review/deploy`, `review/config`, `review/tools`; `review/local` git-ignored. The API package has its own `pyproject.toml` and never imports `tvd`.
 - The worker is a separate process from the API.
 - The API keeps uploads and evidence in its own storage; the worker, not the upload request, sends segments to the detection service.
@@ -554,7 +554,7 @@ sequenceDiagram
 - The amount prefilled at the middle of the legal range, editable within it.
 - Printing to PDF from the browser, not generating PDFs on the server.
 - The register in its own schema of the same PostgreSQL, behind `VehicleRegistry`.
-- Port 8050 for nginx, behind an SSH tunnel.
+- Port 8060 for nginx, behind an SSH tunnel (8050 is taken on ai_server_2).
 - The offline demo mode with recorded results.
 - The interface in Vietnamese; code, comments and documents in English.
 
