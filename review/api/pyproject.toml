@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tvd-review"
+version = "0.1.0"
+description = "The review app's API: camera segments in, review of candidate violations, register lookup and penalty decisions"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.162",
+    "uvicorn>=0.54",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pwdlib[argon2]>=0.2.1",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "httpx2>=2.16"]  # Starlette's test client prefers httpx2; with httpx it warns
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
