@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, formatDate, formatDateTime, formatMoney, longDate, vietnamDay, vietnamIso } from './format'
+import { formatBytes, formatDate, formatDateTime, formatMoney, longDate, vietnamDay, vietnamIso, vietnamWallClock } from './format'
 
 describe('dates, always in +07:00 whatever the browser zone', () => {
   it('shows a date and time', () => {
@@ -29,5 +29,11 @@ describe('numbers', () => {
     expect(formatBytes(734003200)).toBe('700 MB')
     expect(formatBytes(1536)).toBe('1,5 KB')
     expect(formatBytes(512)).toBe('512 B')
+  })
+})
+
+describe('vietnamWallClock', () => {
+  it('gives the time in +07:00 as typed in a form', () => {
+    expect(vietnamWallClock(new Date('2026-11-19T20:15:00Z'))).toBe('2026-11-20 03:15:00')
   })
 })

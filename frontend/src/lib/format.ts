@@ -61,3 +61,9 @@ export function formatBytes(bytes: number): string {
   }
   return `${SIZE.format(value)} ${units[unit]}`
 }
+
+/** The time in +07:00 as a form shows it: "2026-11-20 03:15:00". */
+export function vietnamWallClock(date: Date): string {
+  const p = parts(date.toISOString())
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`
+}
