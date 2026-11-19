@@ -2,6 +2,7 @@
 
     python -m tvd_review.cli create-accounts review/local/accounts.yaml   (the shape: review/config/accounts.example.yaml)
     python -m tvd_review.cli load-cameras review/config/cameras.yaml
+    python -m tvd_review.cli export-recording <job id> <video> [--to review/local/recordings]   (no database needed)
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ from tvd_review.accounts.service import create_account, find_account
 from tvd_review.cameras.loader import CamerasFile, load_cameras
 from tvd_review.db import make_engine, make_session_factory
 from tvd_review.settings import Settings
+from tvd_review.detection.client import DetectionError, JobGone, Refused
+from tvd_review.detection.export import export_recording
+from tvd_review.detection.http import HttpDetectionClient
 
 Model = TypeVar("Model", bound=BaseModel)
 
@@ -86,7 +90,21 @@ def main(argv: list[str] | None = None) -> int:
     accounts.add_argument("file", type=Path)
     cameras = commands.add_parser("load-cameras", help="make the cameras table match a YAML file")
     cameras.add_argument("file", type=Path)
+    export = commands.add_parser("export-recording", help="save a finished job of the detection service for the recorded client")
+    export.add_argument("job_id")
+    export.add_argument("video", type=Path, help="the video the job was made from")
+    export.add_argument("--to", type=Path, default=Path("review/local/recordings"))
+    export.add_argument("--detection-url", default="http://127.0.0.1:8040")
     args = parser.parse_args(argv)
+    if args.command == "export-recording":
+        try:
+            folder = export_recording(HttpDetectionClient(args.detection_url), args.job_id, args.video, args.to)
+        except (DetectionError, JobGone, Refused, ValueError, OSError) as error:
+            print(f"export-recording: {error}", file=sys.stderr)
+            return 2
+        files = sum(1 for path in folder.rglob("*") if path.is_file())
+        print(f"saved {folder} ({files} files)")
+        return 0
 
     if args.command == "create-accounts":
         accounts_file = read_file(args.file, AccountsFile)
