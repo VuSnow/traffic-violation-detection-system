@@ -20,6 +20,10 @@ ACCESS = {
     ("GET", "/api/fine-rules"): "authority",
     ("GET", "/api/cases"): "logged_in",
     ("GET", "/api/cases/{case_id}"): "logged_in",
+    ("POST", "/api/cases/{case_id}/approve"): "authority",
+    ("POST", "/api/cases/{case_id}/reject"): "authority",
+    ("PUT", "/api/cases/{case_id}/plate"): "authority",
+    ("GET", "/api/cases/{case_id}/events"): "logged_in",
 }
 PROTECTED = {"logged_in", "authority", "authority_or_device"}
 AUTHORITY_ONLY = {"authority", "authority_or_device"}

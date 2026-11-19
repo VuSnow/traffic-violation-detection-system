@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from tvd_review.cases.models import Case
+from tvd_review.cases.models import Case, CaseEvent
 from tvd_review.accounts.schemas import AccountRef
 
 ViolationType = Literal["red_light", "wrong_way"]
@@ -114,3 +114,28 @@ class CasePage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class ApproveRequest(BaseModel):
+    plate: str = Field(min_length=1, max_length=20)  # as typed: normalised by the API, 5 to 12 characters
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class RejectRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class PlateRequest(BaseModel):
+    plate: str = Field(min_length=1, max_length=20)
+
+
+class CaseEventOut(BaseModel):
+    id: int
+    kind: Literal["approved", "rejected", "plate_changed", "decision_issued"]
+    actor: AccountRef
+    data: dict[str, Any]
+    at: datetime
+
+    @classmethod
+    def of(cls, event: CaseEvent) -> CaseEventOut:
+        return cls(id=event.id, kind=event.kind, actor=AccountRef.model_validate(event.actor), data=event.data, at=event.at)

@@ -20,6 +20,12 @@ from tvd_review.plates import normalize_plate
 from tvd_review.schemas import ErrorMessage, error_responses
 from tvd_review.segments.models import Segment
 from tvd_review.times import vietnam_day
+from collections.abc import Callable
+
+from tvd_review.cases.models import CaseEvent
+from tvd_review.cases.review import Conflict, Invalid, approve, correct_plate, reject
+from tvd_review.cases.schemas import ApproveRequest, CaseEventOut, PlateRequest, RejectRequest
+from tvd_review.dependencies import Authority
 
 router = APIRouter(tags=["cases"])
 
@@ -89,3 +95,44 @@ def list_cases(
 def get_case(case_id: int, db: Db, user: CurrentUser) -> CaseOut:
     case = found_case(db, case_id)
     return CaseOut.of(case, decision_ref(db, case, user))
+
+
+def acting(act: Callable[[], Case]) -> Case:
+    """Runs a review act, its refusals answered as 409 and 422."""
+    try:
+        return act()
+    except Conflict as error:
+        raise HTTPException(409, str(error)) from None
+    except Invalid as error:
+        raise HTTPException(422, str(error)) from None
+
+
+ACT_ERRORS = error_responses(401, 403, 404, 409, 422)
+
+
+@router.post("/api/cases/{case_id}/approve", response_model=CaseOut, responses=ACT_ERRORS)
+def approve_case(case_id: int, body: ApproveRequest, request: Request, db: Db, user: Authority) -> CaseOut:
+    case = found_case(db, case_id)
+    return CaseOut.of(acting(lambda: approve(db, case, user, body.plate, body.notes, request.app.state.clock())))
+
+
+@router.post("/api/cases/{case_id}/reject", response_model=CaseOut, responses=ACT_ERRORS)
+def reject_case(case_id: int, body: RejectRequest, request: Request, db: Db, user: Authority) -> CaseOut:
+    """Rejects a pending case, or withdraws an approved one; the evidence files are deleted."""
+    state = request.app.state
+    case = found_case(db, case_id)
+    return CaseOut.of(acting(lambda: reject(db, case, user, body.reason, state.clock(), state.storage)))
+
+
+@router.put("/api/cases/{case_id}/plate", response_model=CaseOut, responses=ACT_ERRORS)
+def correct_case_plate(case_id: int, body: PlateRequest, request: Request, db: Db, user: Authority) -> CaseOut:
+    case = found_case(db, case_id)
+    return CaseOut.of(acting(lambda: correct_plate(db, case, user, body.plate, request.app.state.clock())))
+
+
+@router.get("/api/cases/{case_id}/events", response_model=list[CaseEventOut], responses=error_responses(401, 404))
+def case_events(case_id: int, db: Db, user: CurrentUser) -> list[CaseEventOut]:
+    """The case's audit trail, oldest first."""
+    found_case(db, case_id)
+    events = db.scalars(select(CaseEvent).where(CaseEvent.case_id == case_id).order_by(CaseEvent.at, CaseEvent.id)).all()
+    return [CaseEventOut.of(event) for event in events]
