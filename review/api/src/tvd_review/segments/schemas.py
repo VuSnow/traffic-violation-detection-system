@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from tvd_review.accounts.schemas import AccountRef
 from tvd_review.segments.models import Segment
+from tvd_review.cases.schemas import CaseSummary
 
 SegmentState = Literal["received", "queued", "processing", "importing", "done", "failed"]
 
@@ -42,3 +43,14 @@ class SegmentOut(BaseModel):
             failure=segment.failure, case_count=segment.case_count, created_at=segment.created_at,
             finished_at=segment.finished_at,
         )
+
+
+class SegmentDetail(SegmentOut):
+    cases: list[CaseSummary]
+
+
+class SegmentPage(BaseModel):
+    items: list[SegmentOut]
+    total: int
+    page: int
+    page_size: int

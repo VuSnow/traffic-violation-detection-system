@@ -13,6 +13,9 @@ ACCESS = {
     ("GET", "/api/health"): "anyone",
     ("GET", "/api/cameras"): "logged_in",
     ("POST", "/api/segments"): "authority_or_device",
+    ("GET", "/api/segments"): "logged_in",
+    ("GET", "/api/segments/{segment_id}"): "logged_in",
+    ("GET", "/api/segments/{segment_id}/video"): "logged_in",
 }
 PROTECTED = {"logged_in", "authority", "authority_or_device"}
 AUTHORITY_ONLY = {"authority", "authority_or_device"}
