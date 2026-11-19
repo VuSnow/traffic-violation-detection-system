@@ -12,7 +12,7 @@
 
 **Builds on:** Part 6 (`docs/superpowers/plans/2026-11-19-review-part-6-api-foundations.md`), merged on `main`: 45 tests.
 
-**Status:** written on 2026-11-19 from the Part 6 code, the detection service's code and a probe of httpx2 2.16.2 and Starlette 1.10 on ai_server_2 (multipart upload, streaming, `ConnectError`, range requests in `FileResponse`). **Not yet run as a whole**: when it is executed, each task's failing and passing runs check it, and any fix goes back into this plan.
+**Status:** written on 2026-11-19 from the Part 6 code, the detection service's code and a probe of httpx2 2.16.2 and Starlette 1.10 on ai_server_2, then executed the same day exactly as written, task by task on branch `review/part-7`: every failing run and every passing run gave the output written here, 117 tests at the end, with no change to the plan. Task 13 ran against the real detection service: `traffic_video_modified.mp4` went through `received`, `processing` (tracking, camera motion, evidence) to `done` with 2 cases, twice (sent by the authority, then as a device), and its recording has 12 files; the recorded client replayed it (2 records, event ids renamed). Installed then: python-multipart 0.0.34.
 
 ## Global Constraints
 
