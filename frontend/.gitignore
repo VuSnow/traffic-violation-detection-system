@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+*.local
+# The root .gitignore drops Python build folders named lib/; this one is source.
+!src/lib/
