@@ -34,6 +34,12 @@ from tvd_review.cameras.models import Camera
 import yaml
 
 from tvd_review.decisions.rules import FineRulesFile, load_fine_rules
+from datetime import date
+
+from tvd_review.cases.models import Case
+from tvd_review.plates import format_plate
+from tvd_review.registry.models import Owner, Vehicle
+from tvd_review.segments.models import Segment
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -182,3 +188,72 @@ FINE_RULES_FILE = API_DIR.parent / "config" / "fine_rules.yaml"
 def fine_rules(db: Session) -> None:
     """The project's fine rules and legal bases, loaded."""
     load_fine_rules(db, FineRulesFile.model_validate(yaml.safe_load(FINE_RULES_FILE.read_text(encoding="utf-8"))))
+
+
+T0 = datetime(2026, 11, 19, 7, 0, tzinfo=timezone.utc)  # 14:00 in Vietnam
+EVIDENCE_FILES = ("clip.mp4", "before.jpg", "entry.jpg", "after.jpg", "plate.png")
+
+
+@pytest.fixture
+def make_case(db: Session, camera: Camera, settings: Settings) -> Callable[..., Case]:
+    """Creates and commits a case of a done segment of cam-a, as the worker leaves it, with its files stored."""
+    segment = Segment(camera_id="cam-a", recorded_at=T0, original_filename="a.mp4", submitted_via="device", created_at=T0, state="done")
+    db.add(segment)
+    db.commit()
+    numbers = itertools.count(1)
+
+    def make(**fields) -> Case:
+        values = dict(
+            segment_id=segment.id, event_id=f"evt-test-{next(numbers)}", violation_type="red_light", vehicle_class="car",
+            trigger_at=T0, why="Crossed the stop line while the signal was red", ocr_status="read", ocr_text="TEST1234",
+            ocr_agreement=0.9, record={},
+            evidence={
+                "clip": "clip.mp4", "plate": "plate.png",
+                "frames": [{"role": "before", "file": "before.jpg"}, {"role": "entry", "file": "entry.jpg"}, {"role": "after", "file": "after.jpg"}],
+            },
+        )
+        case = Case(**{**values, **fields})
+        db.add(case)
+        db.commit()
+        folder = settings.storage_dir / f"cases/{case.id}"
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in EVIDENCE_FILES:
+            (folder / name).write_bytes(name.encode())
+        return case
+
+    return make
+
+
+@pytest.fixture
+def make_vehicle(db: Session) -> Callable[..., Vehicle]:
+    """Registers a vehicle and its owner (fictitious, as the register's people are)."""
+    numbers = itertools.count(1)
+
+    def make(plate: str = "TEST1234", vehicle_type: str = "car", full_name: str = "Lê Văn Chủ") -> Vehicle:
+        number = next(numbers)
+        owner = Owner(
+            full_name=full_name, date_of_birth=date(1985, 3, 12), id_number=f"001085{number:06d}",
+            address="Số 1 đường Thử, phường Trung Tâm, Thành phố Demo", phone="0912 345 678", email=f"chu{number}@example.com",
+        )
+        vehicle = Vehicle(
+            plate=plate, plate_display=format_plate(plate), vehicle_type=vehicle_type, brand="Toyota", model="Vios", color="Trắng", owner=owner,
+        )
+        db.add(vehicle)
+        db.commit()
+        return vehicle
+
+    return make
+
+
+@pytest.fixture
+def logged_authority(make_account: Callable[..., User], log_in: Callable[..., None]) -> User:
+    user = make_account(Role.AUTHORITY, username="truongphong")
+    log_in("truongphong")
+    return user
+
+
+@pytest.fixture
+def logged_officer(make_account: Callable[..., User], log_in: Callable[..., None]) -> User:
+    user = make_account(Role.OFFICER, username="canbo")
+    log_in("canbo")
+    return user
