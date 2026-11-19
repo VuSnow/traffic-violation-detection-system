@@ -90,6 +90,20 @@ body,
   min-width: 0;
 }
 
+/* narrow screens: the menu folds behind Ant Design's floating button */
+.ant-layout-sider-zero-width-trigger {
+  top: 14px !important;
+}
+@media (max-width: 991px) {
+  .app-content {
+    padding-top: 64px;
+  }
+}
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+}
+
 @media print {
   .app-sider,
   .no-print {
@@ -231,7 +245,7 @@ input.plate-input {
 /* dashboard */
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 16px;
 }
 .stat-tile {

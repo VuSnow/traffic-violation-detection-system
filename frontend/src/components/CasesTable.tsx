@@ -57,8 +57,16 @@ export function CasesTable({ items, loading, showCamera = true, pagination = fal
       key: 'vehicle',
       render: (_, item) => VEHICLE_LABEL[item.vehicle_class as keyof typeof VEHICLE_LABEL] ?? item.vehicle_class,
     },
-    ...(showCamera ? [{ title: 'Camera', dataIndex: 'camera_name', key: 'camera' }] : []),
-    { title: 'Thời điểm', key: 'trigger', render: (_, item) => formatDateTime(item.trigger_at) },
+    {
+      title: showCamera ? 'Thời điểm · camera' : 'Thời điểm',
+      key: 'trigger',
+      render: (_, item) => (
+        <div className="cell-stack">
+          <span>{formatDateTime(item.trigger_at)}</span>
+          {showCamera && <span className="muted small">{item.camera_name}</span>}
+        </div>
+      ),
+    },
     { title: 'Biển số', key: 'plate', render: (_, item) => <PlateCell item={item} /> },
     { title: 'Trạng thái', key: 'status', render: (_, item) => <CaseStatusTag status={item.status} /> },
     {

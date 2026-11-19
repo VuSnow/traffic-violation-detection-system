@@ -29,8 +29,8 @@ function DecisionSheet({ d }: { d: Decision }) {
               <div>Số: {d.number}</div>
             </td>
             <td>
-              <div className="upper strong">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-              <div className="strong">Độc lập - Tự do - Hạnh phúc</div>
+              <div className="upper strong nowrap">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+              <div className="strong nowrap">Độc lập - Tự do - Hạnh phúc</div>
               <div className="rule" />
               <div className="italic">
                 {ISSUE_PLACE}, {longDate(d.issued_at)}

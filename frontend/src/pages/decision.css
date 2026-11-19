@@ -7,16 +7,16 @@
   max-width: 210mm;
   min-height: 297mm;
   margin: 0 auto;
-  padding: 18mm 18mm 22mm 25mm;
+  padding: 10mm 15mm 10mm 25mm;
   background: #fff;
   color: #111;
   font-family: 'Times New Roman', Times, serif;
-  font-size: 13.5pt;
-  line-height: 1.45;
+  font-size: 13pt;
+  line-height: 1.3;
   box-shadow: 0 4px 24px rgba(15, 23, 42, 0.12);
 }
 .decision-sheet p {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   text-align: justify;
 }
 .decision-sheet .upper {
@@ -29,7 +29,7 @@
   font-style: italic;
 }
 .decision-demo {
-  margin: -8mm 0 6mm !important;
+  margin: -4mm 0 5mm !important;
   padding: 4px 8px;
   border: 2px solid #b91c1c;
   color: #b91c1c;
@@ -47,7 +47,7 @@
   white-space: nowrap;
   color: rgba(185, 28, 28, 0.09);
   font-family: Arial, sans-serif;
-  font-size: 34pt;
+  font-size: 26pt;
   font-weight: 800;
   pointer-events: none;
   user-select: none;
@@ -55,14 +55,20 @@
 .decision-heading {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 14px;
-  font-size: 12.5pt;
+  margin-bottom: 10px;
+  font-size: 12pt;
 }
 .decision-heading td {
-  width: 50%;
+  width: 40%;
   vertical-align: top;
   text-align: center;
   padding: 0 4px;
+}
+.decision-heading td + td {
+  width: 60%;
+}
+.decision-heading .nowrap {
+  white-space: nowrap;
 }
 .decision-heading .rule {
   width: 40%;
@@ -71,7 +77,7 @@
 }
 .decision-title {
   margin: 10px 0 0;
-  font-size: 15pt;
+  font-size: 14pt;
   text-align: center;
   font-family: inherit;
 }
@@ -84,8 +90,8 @@
   font-style: italic;
 }
 .decision-decides {
-  margin: 10px 0 6px;
-  font-size: 13.5pt;
+  margin: 8px 0 4px;
+  font-size: 13pt;
   text-align: center;
   font-family: inherit;
 }
@@ -109,11 +115,12 @@
 }
 .decision-signature {
   width: 50%;
-  margin: 18px 0 0 auto;
+  margin: 10px 0 0 auto;
   text-align: center;
+  break-inside: avoid;
 }
 .signature-space {
-  height: 26mm;
+  height: 12mm;
 }
 
 @media print {
@@ -125,6 +132,10 @@
     box-shadow: none;
     max-width: none;
     width: 210mm;
+    /* exactly one page tall would add a blank page after it */
+    min-height: 0;
+    padding-bottom: 0;
+    font-size: 12.5pt;
   }
   .decision-watermark,
   .decision-demo {
