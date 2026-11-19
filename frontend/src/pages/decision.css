@@ -1,0 +1,134 @@
+/* The decision as an A4 page, on screen and in print. */
+.decision-sheet {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 18mm 18mm 22mm 25mm;
+  background: #fff;
+  color: #111;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 13.5pt;
+  line-height: 1.45;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.12);
+}
+.decision-sheet p {
+  margin: 0 0 6px;
+  text-align: justify;
+}
+.decision-sheet .upper {
+  text-transform: uppercase;
+}
+.decision-sheet .strong {
+  font-weight: 700;
+}
+.decision-sheet .italic {
+  font-style: italic;
+}
+.decision-demo {
+  margin: -8mm 0 6mm !important;
+  padding: 4px 8px;
+  border: 2px solid #b91c1c;
+  color: #b91c1c;
+  font-family: Arial, sans-serif;
+  font-size: 11pt;
+  font-weight: 700;
+  text-align: center !important;
+  letter-spacing: 0.5px;
+}
+.decision-watermark {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  white-space: nowrap;
+  color: rgba(185, 28, 28, 0.09);
+  font-family: Arial, sans-serif;
+  font-size: 34pt;
+  font-weight: 800;
+  pointer-events: none;
+  user-select: none;
+}
+.decision-heading {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-size: 12.5pt;
+}
+.decision-heading td {
+  width: 50%;
+  vertical-align: top;
+  text-align: center;
+  padding: 0 4px;
+}
+.decision-heading .rule {
+  width: 40%;
+  margin: 2px auto 8px;
+  border-top: 1px solid #111;
+}
+.decision-title {
+  margin: 10px 0 0;
+  font-size: 15pt;
+  text-align: center;
+  font-family: inherit;
+}
+.decision-subtitle {
+  text-align: center !important;
+  font-weight: 700;
+  margin-bottom: 12px !important;
+}
+.decision-bases p {
+  font-style: italic;
+}
+.decision-decides {
+  margin: 10px 0 6px;
+  font-size: 13.5pt;
+  text-align: center;
+  font-family: inherit;
+}
+.decision-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0 0 6px 18px;
+}
+.decision-fields dt,
+.decision-fields dd {
+  margin: 0;
+}
+.decision-items {
+  margin: 0 0 8px;
+  padding-left: 38px;
+}
+.decision-items li {
+  margin-bottom: 4px;
+  text-align: justify;
+}
+.decision-signature {
+  width: 50%;
+  margin: 18px 0 0 auto;
+  text-align: center;
+}
+.signature-space {
+  height: 26mm;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .decision-sheet {
+    box-shadow: none;
+    max-width: none;
+    width: 210mm;
+  }
+  .decision-watermark,
+  .decision-demo {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
