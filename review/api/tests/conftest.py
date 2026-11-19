@@ -24,6 +24,7 @@ from collections.abc import Callable
 from tvd_review.accounts.models import Role, User
 from tvd_review.accounts.passwords import Argon2PasswordHasher, PasswordHasher
 from tvd_review.accounts.service import create_account
+from datetime import datetime, timedelta, timezone
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -109,3 +110,21 @@ def make_account(db: Session, hasher: PasswordHasher) -> Callable[..., User]:
         return user
 
     return make
+
+
+class FakeClock:
+    """A clock for SessionStore that moves only when told to."""
+
+    def __init__(self, start: datetime) -> None:
+        self.now = start
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock(datetime(2026, 11, 19, 8, 0, tzinfo=timezone.utc))
