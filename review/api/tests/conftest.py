@@ -1,0 +1,80 @@
+"""Fixtures shared by the tests. Tests that touch the database need REVIEW_TEST_DATABASE_URL: a PostgreSQL server on
+which they may create a database. Each run creates its own database, migrates it, and drops it at the end."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+import tvd_review.all_models  # noqa: F401  (puts every table in Base.metadata)
+from tvd_review.db import Base, make_session_factory
+from tvd_review.settings import Settings
+
+API_DIR = Path(__file__).resolve().parents[1]
+
+
+def alembic_config(url: str) -> Config:
+    """Alembic's settings, migrating ``url`` rather than REVIEW_DATABASE_URL."""
+    config = Config(str(API_DIR / "alembic.ini"))
+    config.attributes["database_url"] = url
+    return config
+
+
+@pytest.fixture(scope="session")
+def database_url() -> Iterator[str]:
+    admin_url = os.environ.get("REVIEW_TEST_DATABASE_URL")
+    if not admin_url:
+        pytest.fail(
+            "Set REVIEW_TEST_DATABASE_URL to a PostgreSQL server where the tests may create a database, "
+            "e.g. postgresql+psycopg://postgres:<password>@127.0.0.1:55432/postgres",
+            pytrace=False,
+        )
+    name = f"review_test_{uuid.uuid4().hex[:8]}"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f'CREATE DATABASE "{name}"'))
+    url = make_url(admin_url).set(database=name).render_as_string(hide_password=False)
+    try:
+        command.upgrade(alembic_config(url), "head")
+        yield url
+    finally:
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+@pytest.fixture(scope="session")
+def engine(database_url: str) -> Iterator[Engine]:
+    engine = create_engine(database_url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def alembic_cfg(database_url: str) -> Config:
+    return alembic_config(database_url)
+
+
+@pytest.fixture
+def settings(database_url: str, engine: Engine) -> Iterator[Settings]:
+    """The settings of a test API, on the test database. After the test, every table is emptied."""
+    yield Settings(database_url=database_url, _env_file=None)
+    tables = ", ".join(table.fullname for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture
+def db(settings: Settings, engine: Engine) -> Iterator[Session]:
+    session = make_session_factory(engine)()
+    yield session
+    session.close()
