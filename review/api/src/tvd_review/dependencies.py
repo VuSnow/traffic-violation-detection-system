@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
@@ -48,3 +50,21 @@ def require_role(*roles: Role) -> Callable[[User], User]:
 
 
 Authority = Annotated[User, Depends(require_role(Role.AUTHORITY))]
+
+
+def authority_or_device(request: Request, db: Db) -> User | None:
+    """POST /api/segments (design, Section 6.1): a device with the camera key (None), or the authority, logged in.
+    A key that is sent but wrong is refused, even with a session: a device never has one."""
+    key = request.headers.get("X-Camera-Key")
+    if key is not None:
+        expected = request.app.state.settings.camera_key
+        if expected is None or not hmac.compare_digest(key.encode(), expected.encode()):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong camera key")
+        return None
+    user = current_user(request, db)
+    if user.role != Role.AUTHORITY:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role may not do this")
+    return user
+
+
+AuthorityOrDevice = Annotated[User | None, Depends(authority_or_device)]

@@ -27,3 +27,12 @@ class Account(BaseModel):
     title: str
     unit: str
     role: Role
+
+
+class AccountRef(BaseModel):
+    """Who did something, as other bodies name an account."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str

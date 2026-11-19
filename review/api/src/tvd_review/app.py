@@ -6,12 +6,14 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from tvd_review.accounts.passwords import Argon2PasswordHasher, PasswordHasher
 from tvd_review.accounts.routes import router as accounts_router
 from tvd_review.accounts.sessions import utc_now
 from tvd_review.cameras.routes import router as cameras_router
+from tvd_review.segments.routes import router as segments_router
 from tvd_review.db import make_engine, make_session_factory
 from tvd_review.detection import build_detection
 from tvd_review.detection.client import DetectionClient
@@ -48,4 +50,14 @@ def create_app(
     app.include_router(accounts_router)
     app.include_router(health_router)
     app.include_router(cameras_router)
+    app.include_router(segments_router)
+    limit = settings.max_upload_mb * 2**20
+
+    @app.middleware("http")
+    async def refuse_large_uploads(request: Request, call_next):
+        """A segment announced larger than the limit is refused before it is read; one without a length, while it is saved."""
+        length = request.headers.get("content-length", "")
+        if request.method == "POST" and request.url.path == "/api/segments" and length.isdigit() and int(length) > limit:
+            return JSONResponse(status_code=413, content={"detail": f"The upload is larger than {settings.max_upload_mb} MB"})
+        return await call_next(request)
     return app
