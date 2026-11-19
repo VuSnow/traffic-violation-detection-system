@@ -97,6 +97,8 @@ def test_an_officer_never_sees_a_cases_decision(client, make_account, log_in, re
     make_account(username="canbo")
     log_in("canbo")
     assert client.get(f"/api/cases/{ready.id}").json()["decision"] is None
+    issued = [event for event in client.get(f"/api/cases/{ready.id}/events").json() if event["kind"] == "decision_issued"]
+    assert [event["data"] for event in issued] == [{}]  # who issued it and when, never its number or amount
 
 
 def test_an_unknown_decision_is_not_found(client, logged_authority):

@@ -762,7 +762,7 @@ components:
           type: object
           description: >
             approved: {plate, plate_source, notes}. rejected: {reason, from_status}.
-            plate_changed: {before, after}. decision_issued: {decision_id, number, amount}.
+            plate_changed: {before, after}. decision_issued: {decision_id, number, amount}, or {} for an officer.
           additionalProperties: true
         at: {type: string, format: date-time}
 

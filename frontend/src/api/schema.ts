@@ -547,7 +547,7 @@ export interface components {
             /** @enum {string} */
             kind: "approved" | "rejected" | "plate_changed" | "decision_issued";
             actor: components["schemas"]["AccountRef"];
-            /** @description approved: {plate, plate_source, notes}. rejected: {reason, from_status}. plate_changed: {before, after}. decision_issued: {decision_id, number, amount}. */
+            /** @description approved: {plate, plate_source, notes}. rejected: {reason, from_status}. plate_changed: {before, after}. decision_issued: {decision_id, number, amount}, or {} for an officer. */
             data: {
                 [key: string]: unknown;
             };

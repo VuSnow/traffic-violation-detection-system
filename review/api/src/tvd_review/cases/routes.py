@@ -133,10 +133,14 @@ def correct_case_plate(case_id: int, body: PlateRequest, request: Request, db: D
 
 @router.get("/api/cases/{case_id}/events", response_model=list[CaseEventOut], responses=error_responses(401, 404))
 def case_events(case_id: int, db: Db, user: CurrentUser) -> list[CaseEventOut]:
-    """The case's audit trail, oldest first."""
+    """The case's audit trail, oldest first. An officer learns that a decision was issued, by whom and when, never
+    its number or amount: decisions are the authority's (design, Section 7)."""
     found_case(db, case_id)
     events = db.scalars(select(CaseEvent).where(CaseEvent.case_id == case_id).order_by(CaseEvent.at, CaseEvent.id)).all()
-    return [CaseEventOut.of(event) for event in events]
+    shown = [CaseEventOut.of(event) for event in events]
+    if user.role == Role.AUTHORITY:
+        return shown
+    return [event.model_copy(update={"data": {}}) if event.kind == "decision_issued" else event for event in shown]
 
 
 @router.get("/api/cases/{case_id}/owner", response_model=OwnerLookupOut, responses=error_responses(401, 403, 404, 409))

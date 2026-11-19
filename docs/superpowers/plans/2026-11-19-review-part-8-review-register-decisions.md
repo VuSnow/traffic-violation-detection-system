@@ -12,7 +12,7 @@
 
 **Builds on:** Part 7 (`docs/superpowers/plans/2026-11-19-review-part-7-intake-and-processing.md`), merged on `main`: 117 tests.
 
-**Status:** written on 2026-11-19 from the Part 7 code and a probe of Faker 40.54 (`vi_VN`, seeded) on ai_server_2, then executed the same day, task by task on branch `review/part-8`, 204 tests at the end. Every run gave the output written here except in Task 8, which found two faults, fixed here since: the decision's `number` was unique, but it recurs each year, so `test_numbers_start_again_each_year_in_vietnam` failed with `uq_decisions_number` (the key is now `year` and `sequence`, in Task 2's model and migration, and in the design's ERD); and `test_an_officer_never_sees_a_cases_decision` passed before the code existed, since it did not check that the decision was issued (it does now, so the failing run is `9 failed, 1 passed`). Task 10 ran on the 4 cases Part 7 imported: 2 test plates, 302 vehicles, `1/QĐ-XPHC` for 19 000 000 đồng with a generated owner, one case rejected and its folder deleted, the figures as written. Installed then: Faker 40.54.0.
+**Status:** written on 2026-11-19 from the Part 7 code and a probe of Faker 40.54 (`vi_VN`, seeded) on ai_server_2, then executed the same day, task by task on branch `review/part-8`, 204 tests at the end. Every run gave the output written here except in Task 8, which found two faults, fixed here since: the decision's `number` was unique, but it recurs each year, so `test_numbers_start_again_each_year_in_vietnam` failed with `uq_decisions_number` (the key is now `year` and `sequence`, in Task 2's model and migration, and in the design's ERD); and `test_an_officer_never_sees_a_cases_decision` passed before the code existed, since it did not check that the decision was issued (it does now, so the failing run is `9 failed, 1 passed`). Then the web's live run showed a third: an officer's `GET /api/cases/{id}/events` gave the decision's number and amount; Task 8 now hides them (the officer test checks the history too, and `case_events` changed). Task 10 ran on the 4 cases Part 7 imported: 2 test plates, 302 vehicles, `1/QĐ-XPHC` for 19 000 000 đồng with a generated owner, one case rejected and its folder deleted, the figures as written. Installed then: Faker 40.54.0.
 
 ## Global Constraints
 
@@ -30,6 +30,7 @@
 
 ## Review Focus
 
+- An officer reading a decided case's history through the API: it says a decision was issued, by whom and when, without its number or amount (Task 8, `test_an_officer_never_sees_a_cases_decision`).
 - Two authorities acting on the same case at once: the second gets `409`, and only one act is logged (Task 6, `test_a_second_approval_is_refused`; Task 8, `test_a_case_is_decided_once`).
 - A plate typed with spaces, dashes, dots or lower case (`51h-678.90`): it is stored normalised and still matches the OCR's text, so its source is `ocr` (Task 6, `test_the_ocr_plate_typed_another_way_counts_as_the_ocrs`).
 - A decision issued just after midnight on 1 January in Vietnam (still 31 December in UTC): it is the first of the new year (Task 8, `test_numbers_start_again_each_year_in_vietnam`).
@@ -2256,7 +2257,7 @@ git commit -m "Look the owner of a confirmed plate up in the register, with the 
 
 **Files:**
 - Create: `review/api/src/tvd_review/decisions/service.py`
-- Modify: `review/api/src/tvd_review/decisions/schemas.py`, `review/api/src/tvd_review/decisions/routes.py`, `review/api/tests/test_access.py`
+- Modify: `review/api/src/tvd_review/decisions/schemas.py`, `review/api/src/tvd_review/decisions/routes.py`, `review/api/src/tvd_review/cases/routes.py`, `review/api/tests/test_access.py`
 - Test: `review/api/tests/test_decisions.py`
 
 **Interfaces:**
@@ -2367,6 +2368,8 @@ def test_an_officer_never_sees_a_cases_decision(client, make_account, log_in, re
     make_account(username="canbo")
     log_in("canbo")
     assert client.get(f"/api/cases/{ready.id}").json()["decision"] is None
+    issued = [event for event in client.get(f"/api/cases/{ready.id}/events").json() if event["kind"] == "decision_issued"]
+    assert [event["data"] for event in issued] == [{}]  # who issued it and when, never its number or amount
 
 
 def test_an_unknown_decision_is_not_found(client, logged_authority):
@@ -2601,6 +2604,20 @@ In `review/api/tests/test_access.py`, add to `ACCESS`:
     ("GET", "/api/decisions/{decision_id}"): "authority",
 ```
 
+A case's history names its decision: an officer sees that one was issued, never its number or amount. In `review/api/src/tvd_review/cases/routes.py`, `case_events` becomes:
+
+```python
+def case_events(case_id: int, db: Db, user: CurrentUser) -> list[CaseEventOut]:
+    """The case's audit trail, oldest first. An officer learns that a decision was issued, by whom and when, never
+    its number or amount: decisions are the authority's (design, Section 7)."""
+    found_case(db, case_id)
+    events = db.scalars(select(CaseEvent).where(CaseEvent.case_id == case_id).order_by(CaseEvent.at, CaseEvent.id)).all()
+    shown = [CaseEventOut.of(event) for event in events]
+    if user.role == Role.AUTHORITY:
+        return shown
+    return [event.model_copy(update={"data": {}}) if event.kind == "decision_issued" else event for event in shown]
+```
+
 - [ ] **Step 6: Run the tests to see them pass**
 
 Run: `scripts/server.sh sync && scripts/server.sh review-test -q`
@@ -2609,7 +2626,7 @@ Expected: `200 passed`
 - [ ] **Step 7: Commit**
 
 ```bash
-git add review/api/src/tvd_review/decisions review/api/tests/test_access.py review/api/tests/test_decisions.py
+git add review/api/src/tvd_review/decisions review/api/src/tvd_review/cases/routes.py review/api/tests/test_access.py review/api/tests/test_decisions.py
 git commit -m "Issue numbered penalty decisions that copy what they say"
 ```
 
