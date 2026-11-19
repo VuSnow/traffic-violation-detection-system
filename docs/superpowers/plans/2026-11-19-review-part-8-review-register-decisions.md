@@ -12,7 +12,7 @@
 
 **Builds on:** Part 7 (`docs/superpowers/plans/2026-11-19-review-part-7-intake-and-processing.md`), merged on `main`: 117 tests.
 
-**Status:** written on 2026-11-19 from the Part 7 code and a probe of Faker 40.54 (`vi_VN`, seeded) on ai_server_2. **Not yet run as a whole**: when it is executed, each task's failing and passing runs check it, and any fix goes back into this plan.
+**Status:** written on 2026-11-19 from the Part 7 code and a probe of Faker 40.54 (`vi_VN`, seeded) on ai_server_2, then executed the same day, task by task on branch `review/part-8`, 204 tests at the end. Every run gave the output written here except in Task 8, which found two faults, fixed here since: the decision's `number` was unique, but it recurs each year, so `test_numbers_start_again_each_year_in_vietnam` failed with `uq_decisions_number` (the key is now `year` and `sequence`, in Task 2's model and migration, and in the design's ERD); and `test_an_officer_never_sees_a_cases_decision` passed before the code existed, since it did not check that the decision was issued (it does now, so the failing run is `9 failed, 1 passed`). Task 10 ran on the 4 cases Part 7 imported: 2 test plates, 302 vehicles, `1/QĐ-XPHC` for 19 000 000 đồng with a generated owner, one case rejected and its folder deleted, the figures as written. Installed then: Faker 40.54.0.
 
 ## Global Constraints
 
@@ -461,7 +461,7 @@ class Decision(Base):
     __table_args__ = (UniqueConstraint("year", "sequence"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    number: Mapped[str] = mapped_column(String(32), unique=True)  # <sequence>/QĐ-XPHC
+    number: Mapped[str] = mapped_column(String(32))  # <sequence>/QĐ-XPHC: it recurs each year, so (year, sequence) is the key
     year: Mapped[int] = mapped_column(Integer)  # in +07:00
     sequence: Mapped[int] = mapped_column(Integer)
     case_id: Mapped[int] = mapped_column(ForeignKey("review.cases.id"), unique=True)
@@ -577,7 +577,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["issuer_id"], ["review.users.id"], name=op.f("fk_decisions_issuer_id_users")),
         sa.ForeignKeyConstraint(["fine_rule_id"], ["review.fine_rules.id"], name=op.f("fk_decisions_fine_rule_id_fine_rules")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_decisions")),
-        sa.UniqueConstraint("number", name=op.f("uq_decisions_number")),
         sa.UniqueConstraint("case_id", name=op.f("uq_decisions_case_id")),
         sa.UniqueConstraint("year", "sequence", name=op.f("uq_decisions_year")),
         schema="review",
@@ -2364,7 +2363,7 @@ def test_decisions_are_listed_newest_first(client, logged_authority, make_case, 
 def test_an_officer_never_sees_a_cases_decision(client, make_account, log_in, ready):
     make_account(Role.AUTHORITY, username="truongphong")
     log_in("truongphong")
-    issue(client, ready)
+    assert issue(client, ready).status_code == 201
     make_account(username="canbo")
     log_in("canbo")
     assert client.get(f"/api/cases/{ready.id}").json()["decision"] is None
