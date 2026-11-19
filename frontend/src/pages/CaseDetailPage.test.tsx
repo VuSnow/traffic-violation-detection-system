@@ -18,6 +18,12 @@ describe('a case, for an officer', () => {
     expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull()
   })
 
+  it("says a decided case's decision was issued, without its number or amount", async () => {
+    renderApp('/cases/7', { user: 'canbo' })
+    expect(await screen.findByText('Ban hành quyết định')).toBeInTheDocument()
+    expect(screen.queryByText(/QĐ-XPHC/)).toBeNull()
+  })
+
   it('never shows an officer the owner', async () => {
     renderApp('/cases/5', { user: 'canbo' })
     await screen.findByRole('heading', { name: /Trường hợp #5/ })

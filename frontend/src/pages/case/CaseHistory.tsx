@@ -15,7 +15,8 @@ function describe(event: CaseEvent): string {
     case 'plate_changed':
       return `Sửa biển số ${formatPlate(String(data.before))} → ${formatPlate(String(data.after))}`
     case 'decision_issued':
-      return `Ban hành quyết định ${data.number} · ${formatMoney(Number(data.amount))}`
+      // An officer's history has no number nor amount (the API keeps decisions for the authority).
+      return data.number ? `Ban hành quyết định ${data.number} · ${formatMoney(Number(data.amount))}` : 'Ban hành quyết định'
   }
 }
 

@@ -93,6 +93,12 @@ describe('register and decisions', () => {
     expect(decision.demo_notice).toBe('BẢN DEMO – KHÔNG CÓ GIÁ TRỊ PHÁP LÝ')
     expect((await fixture.getCase(ready.caseId)).status).toBe('decided')
   })
+
+  it("tells an officer that a case's decision was issued, never its number or amount", async () => {
+    const issued = (await api('canbo').caseEvents(7)).filter((event) => event.kind === 'decision_issued')
+    expect(issued.map((event) => event.data)).toEqual([{}])
+    expect((await api('truongphong').caseEvents(7)).find((event) => event.kind === 'decision_issued')?.data).toHaveProperty('number')
+  })
 })
 
 describe('lists and figures', () => {

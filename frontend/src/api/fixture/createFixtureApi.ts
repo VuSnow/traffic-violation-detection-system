@@ -268,9 +268,13 @@ export function createFixtureApi(options: FixtureOptions = {}): ReviewApi {
     },
 
     caseEvents(id) {
-      return guarded(null, () => {
+      return guarded(null, (user) => {
         storedCase(id)
-        return store.events.filter((e) => e.case_id === id).map(({ case_id: _, ...event }) => event)
+        // As the API: an officer learns that a decision was issued, never its number or amount.
+        const hidden = (kind: string) => user.role !== 'authority' && kind === 'decision_issued'
+        return store.events
+          .filter((e) => e.case_id === id)
+          .map(({ case_id: _, ...event }) => (hidden(event.kind) ? { ...event, data: {} } : event))
       })
     },
 
