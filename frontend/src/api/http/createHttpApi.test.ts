@@ -147,3 +147,100 @@ describe('the HTTP API, cameras and segments (Part 7)', () => {
     expect(error.status).toBe(413)
   })
 })
+
+// The answers below are only passed through by the client, so each is the smallest object that tells them apart.
+describe('the HTTP API, cases, the register and decisions (Part 8)', () => {
+  it('asks for a page of cases with its filters', async () => {
+    let query = ''
+    server.use(
+      http.get('/api/cases', ({ request }) => {
+        query = new URL(request.url).search
+        return HttpResponse.json({ items: [], total: 0, page: 1, page_size: 20 })
+      }),
+    )
+    const page = await createHttpApi().cases({
+      status: 'pending', violation_type: 'red_light', camera_id: 'cam-a', date_from: '2026-11-18', date_to: '2026-11-19', q: '51H',
+    })
+    expect(page.total).toBe(0)
+    expect(new URLSearchParams(query)).toEqual(
+      new URLSearchParams('status=pending&violation_type=red_light&camera_id=cam-a&date_from=2026-11-18&date_to=2026-11-19&q=51H'),
+    )
+  })
+
+  it('asks for one case, its history and its owner', async () => {
+    server.use(
+      http.get('/api/cases/5', () => HttpResponse.json({ id: 5, status: 'approved' })),
+      http.get('/api/cases/5/events', () => HttpResponse.json([{ id: 1, kind: 'approved' }])),
+      http.get('/api/cases/5/owner', () => HttpResponse.json({ found: true, warnings: [] })),
+    )
+    const api = createHttpApi()
+    expect(await api.getCase(5)).toEqual({ id: 5, status: 'approved' })
+    expect(await api.caseEvents(5)).toEqual([{ id: 1, kind: 'approved' }])
+    expect(await api.owner(5)).toEqual({ found: true, warnings: [] })
+  })
+
+  it('approves, rejects and corrects a plate, each with its method and body', async () => {
+    const sent: [string, string, unknown][] = []
+    const record = async ({ request }: { request: Request }) => {
+      sent.push([request.method, new URL(request.url).pathname, await request.json()])
+      return HttpResponse.json({ id: 5 })
+    }
+    server.use(
+      http.post('/api/cases/5/approve', record),
+      http.post('/api/cases/5/reject', record),
+      http.put('/api/cases/5/plate', record),
+    )
+    const api = createHttpApi()
+    await api.approve(5, { plate: '51H67890', notes: null })
+    await api.reject(5, { reason: 'Xe dừng đúng vạch' })
+    await api.correctPlate(5, { plate: '51H67891' })
+    expect(sent).toEqual([
+      ['POST', '/api/cases/5/approve', { plate: '51H67890', notes: null }],
+      ['POST', '/api/cases/5/reject', { reason: 'Xe dừng đúng vạch' }],
+      ['PUT', '/api/cases/5/plate', { plate: '51H67891' }],
+    ])
+  })
+
+  it('turns an act on a case another authority has reviewed into an ApiError 409', async () => {
+    server.use(http.post('/api/cases/5/approve', () => HttpResponse.json({ detail: 'Case 5 is approved' }, { status: 409 })))
+    const error = await failure(createHttpApi().approve(5, { plate: '51H67890', notes: null }))
+    expect([error.status, error.message]).toEqual([409, 'Case 5 is approved'])
+  })
+
+  it('asks for the fine rules', async () => {
+    server.use(http.get('/api/fine-rules', () => HttpResponse.json([{ id: 1, violation_type: 'red_light' }])))
+    expect(await createHttpApi().fineRules()).toEqual([{ id: 1, violation_type: 'red_light' }])
+  })
+
+  it('issues a decision with its amount', async () => {
+    let sent: unknown = null
+    server.use(
+      http.post('/api/cases/5/decision', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ id: 3, number: '1/QĐ-XPHC' }, { status: 201 })
+      }),
+    )
+    expect(await createHttpApi().issueDecision(5, { amount: 19_000_000 })).toEqual({ id: 3, number: '1/QĐ-XPHC' })
+    expect(sent).toEqual({ amount: 19_000_000 })
+  })
+
+  it('asks for a page of decisions and for one decision', async () => {
+    let query = ''
+    server.use(
+      http.get('/api/decisions', ({ request }) => {
+        query = new URL(request.url).search
+        return HttpResponse.json({ items: [], total: 0, page: 2, page_size: 10 })
+      }),
+      http.get('/api/decisions/3', () => HttpResponse.json({ id: 3, number: '1/QĐ-XPHC' })),
+    )
+    const api = createHttpApi()
+    expect((await api.decisions({ page: 2, page_size: 10 })).page).toBe(2)
+    expect(new URLSearchParams(query)).toEqual(new URLSearchParams('page=2&page_size=10'))
+    expect(await api.decision(3)).toEqual({ id: 3, number: '1/QĐ-XPHC' })
+  })
+
+  it("asks for the dashboard's figures", async () => {
+    server.use(http.get('/api/stats', () => HttpResponse.json({ segments_in_progress: 2, decisions: null })))
+    expect(await createHttpApi().stats()).toEqual({ segments_in_progress: 2, decisions: null })
+  })
+})

@@ -1,15 +1,23 @@
-// The review API over HTTP, route by route as the backend gains them (design, Section 12). The browser talks to one
-// origin only (nginx, or Vite's proxy in development), so the session cookie travels with every request.
+// The review API over HTTP (design, Section 12). The browser talks to one origin only (nginx, or Vite's proxy in
+// development), so the session cookie travels with every request.
 import { ApiError } from '../ReviewApi'
 import type { ReviewApi, SegmentUpload } from '../ReviewApi'
 import type { paths } from '../schema'
-import type { Account, Camera, Segment, SegmentDetail, SegmentPage } from '../types'
-
-/** The operations the review API has so far: Part 6's and Part 7's. */
-export type HttpApi = Pick<
-  ReviewApi,
-  'login' | 'logout' | 'me' | 'cameras' | 'segments' | 'segment' | 'segmentVideoUrl' | 'uploadSegment'
->
+import type {
+  Account,
+  Camera,
+  Case,
+  CaseEvent,
+  CasePage,
+  Decision,
+  DecisionPage,
+  FineRule,
+  OwnerLookup,
+  Segment,
+  SegmentDetail,
+  SegmentPage,
+  Stats,
+} from '../types'
 
 type Method = 'GET' | 'POST' | 'PUT'
 type Query = Record<string, string | number | undefined>
@@ -36,7 +44,7 @@ function detailOf(text: string, fallback: string): string {
   return fallback
 }
 
-export function createHttpApi(origin: string = window.location.origin): HttpApi {
+export function createHttpApi(origin: string = window.location.origin): ReviewApi {
   async function request<T>(method: Method, url: string, body?: unknown): Promise<T> {
     const response = await fetch(new URL(url, origin), {
       method,
@@ -87,5 +95,17 @@ export function createHttpApi(origin: string = window.location.origin): HttpApi 
       form.append('recorded_at', segmentUpload.recorded_at)
       return upload(route('/api/segments'), form, onProgress)
     },
+    cases: (filters = {}) => request<CasePage>('GET', route('/api/cases', {}, { ...filters })),
+    getCase: (id) => request<Case>('GET', route('/api/cases/{case_id}', { case_id: id })),
+    approve: (id, body) => request<Case>('POST', route('/api/cases/{case_id}/approve', { case_id: id }), body),
+    reject: (id, body) => request<Case>('POST', route('/api/cases/{case_id}/reject', { case_id: id }), body),
+    correctPlate: (id, body) => request<Case>('PUT', route('/api/cases/{case_id}/plate', { case_id: id }), body),
+    owner: (id) => request<OwnerLookup>('GET', route('/api/cases/{case_id}/owner', { case_id: id })),
+    caseEvents: (id) => request<CaseEvent[]>('GET', route('/api/cases/{case_id}/events', { case_id: id })),
+    fineRules: () => request<FineRule[]>('GET', route('/api/fine-rules')),
+    issueDecision: (caseId, body) => request<Decision>('POST', route('/api/cases/{case_id}/decision', { case_id: caseId }), body),
+    decisions: (params = {}) => request<DecisionPage>('GET', route('/api/decisions', {}, { ...params })),
+    decision: (id) => request<Decision>('GET', route('/api/decisions/{decision_id}', { decision_id: id })),
+    stats: () => request<Stats>('GET', route('/api/stats')),
   }
 }

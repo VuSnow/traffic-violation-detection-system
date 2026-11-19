@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { NOW } from '../../test/renderApp'
-import { useMockApi } from '../../test/msw'
-import { App } from '../App'
-import { createLiveApi } from './createLiveApi'
-import type { Account } from './types'
+import { fixtureApi } from '../../../test/renderApp'
+import { useMockApi } from '../../../test/msw'
+import { App } from '../../App'
+import type { Account } from '../types'
+import { createHttpApi } from './createHttpApi'
 
 const server = useMockApi()
 
@@ -24,6 +24,7 @@ const OFFICER: Account = {
 function partSix(account: Account) {
   let loggedIn = false
   server.use(
+    http.get('/api/stats', async () => HttpResponse.json(await sample().stats())),
     http.get('/api/auth/me', () =>
       loggedIn ? HttpResponse.json(account) : HttpResponse.json({ detail: 'Not logged in' }, { status: 401 }),
     ),
@@ -44,7 +45,7 @@ function renderLive() {
   const events = userEvent.setup()
   render(
     <MemoryRouter initialEntries={['/']}>
-      <App api={createLiveApi({ fixture: { now: () => NOW, latencyMs: 0 } })} />
+      <App api={createHttpApi()} />
     </MemoryRouter>,
   )
   return events
@@ -65,8 +66,6 @@ describe('the interface on the real /api/auth', () => {
     expect(screen.getByText('Phó đội trưởng')).toBeInTheDocument()
     const menu = screen.getByRole('menu')
     expect(within(menu).queryByText('Quyết định xử phạt')).toBeNull()
-    // the pages the API does not have yet still show the fixture's figures
-    expect(await screen.findByRole('group', { name: 'Chờ duyệt' })).toBeInTheDocument()
   })
 
   it("shows the API's refusal of a wrong password", async () => {
@@ -103,7 +102,7 @@ function renderLiveAt(path: string, account: Account) {
   const events = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[path]}>
-      <App api={createLiveApi({ fixture: { now: () => NOW, latencyMs: 0 } })} />
+      <App api={createHttpApi()} />
     </MemoryRouter>,
   )
   return events
@@ -133,5 +132,61 @@ describe('the interface on the real segment routes (Part 7)', () => {
     await events.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['clip'], 'real.mp4', { type: 'video/mp4' }))
     await events.click(screen.getByRole('button', { name: /Gửi video/ }))
     expect(await screen.findByRole('link', { name: 'Xem Video #42' })).toHaveAttribute('href', '/segments/42')
+  })
+})
+
+// Answers shaped as the contract says, taken from the fixture, then marked so that the page shows they came from the API.
+function sample() {
+  return fixtureApi('truongphong')
+}
+
+describe('the interface on the real case, register and decision routes (Part 8)', () => {
+  it("shows the API's figures on the dashboard", async () => {
+    const stats = await sample().stats()
+    server.use(http.get('/api/stats', () => HttpResponse.json({ ...stats, cases_by_status: { ...stats.cases_by_status, pending: 42 } })))
+    renderLiveAt('/', OFFICER)
+    expect(within(await screen.findByRole('group', { name: 'Chờ duyệt' })).getByText('42')).toBeInTheDocument()
+  })
+
+  it('lists the cases the API has', async () => {
+    const page = await sample().cases({ status: 'pending' })
+    server.use(
+      http.get('/api/cameras', () => HttpResponse.json([CAMERA])),
+      http.get('/api/cases', () =>
+        HttpResponse.json({ ...page, items: [{ ...page.items[0], id: 805, camera_name: 'Camera thật' }], total: 1 }),
+      ),
+    )
+    renderLiveAt('/cases', OFFICER)
+    expect(await screen.findByText('Trường hợp #805')).toBeInTheDocument()
+  })
+
+  it('approves a case through the API and shows the owner the register answers', async () => {
+    const fixture = sample()
+    const pending = { ...(await fixture.getCase(1)), id: 805 }
+    const approved = { ...(await fixture.approve(1, { plate: pending.ocr_text!, notes: null })), id: 805 }
+    const lookup = await fixture.owner(1)
+    let current = pending
+    let sent: unknown = null
+    server.use(
+      http.get('/api/cases/805', () => HttpResponse.json(current)),
+      http.post('/api/cases/805/approve', async ({ request }) => {
+        sent = await request.json()
+        current = approved
+        return HttpResponse.json(approved)
+      }),
+      http.get('/api/cases/805/owner', () => HttpResponse.json({ ...lookup, owner: { ...lookup.owner!, full_name: 'Trần Thị Sổ' } })),
+      http.get('/api/cases/805/events', () => HttpResponse.json([])),
+    )
+    const events = renderLiveAt('/cases/805', { ...OFFICER, role: 'authority' })
+    await events.click(await screen.findByRole('button', { name: 'Xác nhận' }))
+    expect(await screen.findByText('Trần Thị Sổ')).toBeInTheDocument()
+    expect(sent).toEqual({ plate: pending.ocr_text, notes: null })
+  })
+
+  it('shows a decision the API issued', async () => {
+    const decision = await sample().decision(1)
+    server.use(http.get('/api/decisions/3', () => HttpResponse.json({ ...decision, id: 3, number: '7/QĐ-XPHC' })))
+    renderLiveAt('/decisions/3', { ...OFFICER, role: 'authority' })
+    expect(await screen.findByText('Số: 7/QĐ-XPHC')).toBeInTheDocument()
   })
 })
