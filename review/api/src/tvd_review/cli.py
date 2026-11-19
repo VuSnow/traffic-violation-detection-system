@@ -3,6 +3,7 @@
     python -m tvd_review.cli create-accounts review/local/accounts.yaml   (the shape: review/config/accounts.example.yaml)
     python -m tvd_review.cli load-cameras review/config/cameras.yaml
     python -m tvd_review.cli load-fine-rules review/config/fine_rules.yaml
+    python -m tvd_review.cli generate-register [--count 300] [--seed 2026] [--test-plates review/local/test_plates.csv]
     python -m tvd_review.cli export-recording <job id> <video> [--to review/local/recordings]   (no database needed)
 """
 
@@ -28,6 +29,7 @@ from tvd_review.detection.client import DetectionError, JobGone, Refused
 from tvd_review.detection.export import export_recording
 from tvd_review.detection.http import HttpDetectionClient
 from tvd_review.decisions.rules import FineRulesFile, load_fine_rules
+from tvd_review.registry.generator import generate_register, read_test_plates, write_register
 
 Model = TypeVar("Model", bound=BaseModel)
 
@@ -94,6 +96,13 @@ def main(argv: list[str] | None = None) -> int:
     cameras.add_argument("file", type=Path)
     fine_rules = commands.add_parser("load-fine-rules", help="load the fine rules and the legal bases of a YAML file")
     fine_rules.add_argument("file", type=Path)
+    register = commands.add_parser("generate-register", help="fill the simulated register with generated owners and vehicles")
+    register.add_argument("--count", type=int, default=300)
+    register.add_argument("--seed", type=int, default=2026)
+    register.add_argument(
+        "--test-plates", type=Path, default=Path("review/local/test_plates.csv"),
+        help="the test videos' real plates, a git-ignored CSV with the columns plate and vehicle_type; skipped if absent",
+    )
     export = commands.add_parser("export-recording", help="save a finished job of the detection service for the recorded client")
     export.add_argument("job_id")
     export.add_argument("video", type=Path, help="the video the job was made from")
@@ -115,6 +124,16 @@ def main(argv: list[str] | None = None) -> int:
         if accounts_file is None:
             return 2
         return with_database(lambda db: create_accounts(db, Argon2PasswordHasher(), accounts_file.accounts))
+    if args.command == "generate-register":
+        try:
+            test_plates = read_test_plates(args.test_plates) if args.test_plates.is_file() else []
+        except (OSError, ValueError) as error:
+            print(f"generate-register: {error}", file=sys.stderr)
+            return 2
+        entries = generate_register(args.count, args.seed, test_plates)
+        return with_database(
+            lambda db: [f"added {write_register(db, entries)} vehicles ({len(test_plates)} test plates, seed {args.seed})"]
+        )
     if args.command == "load-fine-rules":
         rules_file = read_file(args.file, FineRulesFile)
         if rules_file is None:

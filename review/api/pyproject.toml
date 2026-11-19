@@ -19,6 +19,7 @@ dependencies = [
     "pyyaml>=6.0",
     "httpx2>=2.16",  # the detection client (Part 7)
     "python-multipart>=0.0.20",  # FastAPI reads uploads with it (Part 7)
+    "faker>=30",  # the simulated register's names and addresses (Part 8)
 ]
 
 [project.optional-dependencies]
