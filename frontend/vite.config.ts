@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  // Ant Design makes one large chunk; the app is used on a local network, so it is not split.
+  build: { chunkSizeWarningLimit: 1600 },
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
