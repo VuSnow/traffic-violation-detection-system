@@ -1,0 +1,533 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% Chương 4. Đặt ngay sau \chapter{Phân tích thiết kế, triển khai và đánh giá hệ thống}
+% Cần \usepackage{longtable}. Ảnh: figures/<tên>.png, dựng từ figures/<tên>.mmd (Mermaid) hoặc chụp từ giao diện (gd_*.png).
+Chương 2 đã xác định các chức năng của hệ thống, Chương 3 đã trình bày các kỹ thuật và công nghệ được chọn. Chương này trình bày cách hệ thống được thiết kế và xây dựng từ các lựa chọn đó. Mục 4.1 trình bày kiến trúc tổng thể và các gói. Mục 4.2 trình bày thiết kế giao diện, thiết kế lớp và thiết kế cơ sở dữ liệu. Mục 4.3 trình bày công cụ, sản phẩm và minh họa các chức năng chính trên dữ liệu thật. Mục 4.4 trình bày việc kiểm thử, và mục 4.5 trình bày việc triển khai cùng các số đo khi vận hành.
+
+\section{Thiết kế kiến trúc}
+
+\subsection{Lựa chọn kiến trúc phần mềm}
+
+Hệ thống được chia thành hai hệ thống con giao tiếp với nhau qua API REST: dịch vụ phát hiện vi phạm và hệ thống kiểm duyệt, như Hình~\ref{fig:kt-tong-the}. Việc tách đôi có ba lý do. Thứ nhất, hai phần có nhu cầu tài nguyên và nhịp độ rất khác nhau: dịch vụ phát hiện cần GPU và mất vài phút cho một video, còn hệ thống kiểm duyệt phục vụ các thao tác của người dùng chỉ trong khoảnh khắc. Thứ hai, ranh giới giữa máy và người được thể hiện ngay trong kiến trúc: dịch vụ phát hiện chỉ trả về các trường hợp chờ duyệt, không biết đến người dùng hay quyết định, còn mọi thao tác kiểm duyệt đều nằm ở hệ thống kiểm duyệt. Thứ ba, mỗi phần có thể được thay thế riêng: hệ thống kiểm duyệt chỉ giao tiếp với dịch vụ phát hiện qua giao diện \texttt{DetectionClient}, nên có thể chạy với kết quả đã ghi sẵn khi không có GPU.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/kt_tong_the.png}
+\caption{Kiến trúc tổng thể của hệ thống}
+\label{fig:kt-tong-the}
+\end{figure}
+
+Hệ thống kiểm duyệt theo kiến trúc khách -- chủ: phía khách là ứng dụng web một trang, phía chủ là API REST cùng cơ sở dữ liệu, và một tiến trình xử lý nền (worker) chạy tách khỏi API. Nếu đối chiếu với mô hình MVC, phần View là các trang React; phần Controller là các hàm định tuyến của FastAPI cùng các hàm kiểm tra phiên đăng nhập và vai trò; phần Model là các lớp ánh xạ dữ liệu của SQLAlchemy cùng các hàm nghiệp vụ như xác nhận, bác bỏ và ban hành quyết định. Khác với MVC kinh điển, View và Controller nằm ở hai tiến trình khác nhau và trao đổi qua HTTP theo một hợp đồng OpenAPI viết trước. Worker là thành phần thứ tư, không phục vụ yêu cầu nào của người dùng mà đưa từng video qua dịch vụ phát hiện rồi nhập kết quả; nhờ tách riêng, một video xử lý lâu hay dịch vụ phát hiện tạm ngừng không làm chậm các thao tác của người dùng.
+
+Dịch vụ phát hiện theo kiến trúc phân tầng, trong đó tầng xử lý là một đường ống gồm nhiều thành phần nối tiếp. Mỗi loại thành phần, như bộ phát hiện, bộ theo vết, bộ ước lượng chuyển động camera, bộ đọc đèn tín hiệu, luật vi phạm và bộ đọc biển số, được định nghĩa bằng một lớp trừu tượng. Các cài đặt cụ thể tự đăng ký vào một bảng tra theo tên, và một hàm dựng tạo đúng cài đặt mà tệp cấu hình chỉ ra. Đây là cách áp dụng nguyên lý đóng -- mở và nguyên lý đảo ngược phụ thuộc: đường ống chỉ biết các lớp trừu tượng, nên việc thay ByteTrack bằng OC-SORT chỉ là đổi một từ trong tệp cấu hình, và việc thêm một luật vi phạm mới chỉ cần viết thêm một lớp con.
+
+\subsection{Thiết kế tổng quan}
+
+Hình~\ref{fig:goi-dich-vu} trình bày các gói của dịch vụ phát hiện, xếp theo năm tầng. Tầng giao tiếp gồm API REST và giao diện dòng lệnh. Tầng dịch vụ quản lý công việc: \texttt{service.core} nhận video, xếp hàng và trả kết quả; \texttt{service.jobs} lưu trạng thái công việc; \texttt{service.intake} kiểm tra video trước khi nhận; \texttt{service.storage} quản lý thư mục của từng công việc; \texttt{service.worker} lần lượt chạy các công việc trên GPU. Tầng xử lý gồm \texttt{check}, chạy một lượt phát hiện và theo vết rồi áp dụng các luật của camera, và \texttt{review}, tạo bằng chứng và bản ghi cho từng trường hợp. Tầng thành phần chứa các thuật toán của Chương 3, và tầng nền tảng chứa các kiểu dữ liệu chung, cấu hình, bảng tra và hàm dựng. Các phụ thuộc chỉ đi từ tầng trên xuống tầng dưới; các gói thành phần chỉ phụ thuộc tầng nền tảng và không bao giờ biết đến dịch vụ hay HTTP, nên có thể dùng lại trong notebook và trong dòng lệnh.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/goi_dich_vu.png}
+\caption{Biểu đồ gói của dịch vụ phát hiện vi phạm}
+\label{fig:goi-dich-vu}
+\end{figure}
+
+Hình~\ref{fig:goi-kiem-duyet} trình bày các gói của hệ thống kiểm duyệt. Ở ứng dụng web, các trang chỉ phụ thuộc vào giao diện \texttt{ReviewApi}, không gọi HTTP trực tiếp; gói \texttt{auth} giữ thông tin phiên đăng nhập và ẩn các mục mà vai trò không được dùng. Ở API, tầng định tuyến chia theo nghiệp vụ (tài khoản, camera, video, trường hợp, quyết định, thống kê), dùng chung các hàm kiểm tra phiên và vai trò trong \texttt{dependencies}. Tầng nghiệp vụ chứa các quy tắc chuyển trạng thái, cấp số quyết định và tra cứu chủ phương tiện. Tầng tích hợp bọc ba nguồn bên ngoài sau các giao diện: dịch vụ phát hiện, sổ đăng ký phương tiện và kho tệp. Worker dùng chung tầng dữ liệu và tầng tích hợp với API nhưng chạy trong một tiến trình riêng.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth,height=0.72\textheight,keepaspectratio]{figures/goi_kiem_duyet.png}
+\caption{Biểu đồ gói của hệ thống kiểm duyệt}
+\label{fig:goi-kiem-duyet}
+\end{figure}
+
+\subsection{Thiết kế chi tiết gói}
+
+Hình~\ref{fig:lop-thanh-phan} trình bày các lớp của tầng thành phần trong dịch vụ phát hiện. Mỗi lớp trừu tượng quy định một hợp đồng nhỏ: bộ phát hiện nhận một khung hình và trả về danh sách hộp phát hiện; bộ theo vết nhận các hộp phát hiện của một khung hình và trả về các đối tượng đã gán định danh; bộ ước lượng chuyển động trả về phép biến đổi của từng khung hình về khung hình tham chiếu; bộ đọc đèn trả về trạng thái của một cụm đèn; luật vi phạm nhận toàn bộ quan sát của một video và trả về các trường hợp nghi vi phạm; bộ đọc biển số phát hiện và nhận dạng biển số. Cả ba bộ theo vết dùng chung lớp \texttt{BoxmotTracker}, chỉ khác thuật toán của thư viện BoxMOT. Lớp \texttt{Registry} là bảng tra từ tên trong tệp cấu hình sang lớp cài đặt.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/lop_thanh_phan.png}
+\caption{Thiết kế các lớp thành phần của dịch vụ phát hiện}
+\label{fig:lop-thanh-phan}
+\end{figure}
+
+Hình~\ref{fig:lop-tich-hop} trình bày các lớp tích hợp của hệ thống kiểm duyệt. Giao diện \texttt{DetectionClient} có hai cài đặt: \texttt{HttpDetectionClient} gọi dịch vụ phát hiện thật, còn \texttt{RecordedDetectionClient} phát lại các kết quả đã ghi, nhận diện video qua mã băm SHA-256, để toàn bộ ứng dụng chạy được trên một máy không có GPU. Giao diện \texttt{VehicleRegistry} đóng vai trò sổ đăng ký phương tiện của một cơ quan khác; cài đặt hiện tại đọc các bảng của sổ đăng ký mô phỏng, và việc nối với một sổ đăng ký thật chỉ cần viết thêm một lớp. Ở ứng dụng web, giao diện \texttt{ReviewApi} có hai cài đặt, được tạo bởi hai hàm \texttt{createHttpApi} và \texttt{createFixtureApi}: cài đặt thứ nhất gọi API thật, cài đặt thứ hai dùng dữ liệu hư cấu trong bộ nhớ, dùng cho kiểm thử và cho việc phát triển giao diện song song với API.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/lop_tich_hop.png}
+\caption{Thiết kế các lớp tích hợp của hệ thống kiểm duyệt}
+\label{fig:lop-tich-hop}
+\end{figure}
+
+\section{Thiết kế chi tiết}
+
+\subsection{Thiết kế giao diện}
+
+Giao diện hướng tới máy tính để bàn và máy tính xách tay, dùng trình duyệt hiện đại, với độ phân giải từ 1366×768 trở lên và tối ưu cho 1920×1080; khi cửa sổ hẹp hơn 992 điểm ảnh, menu bên trái tự thu gọn. Toàn bộ giao diện dùng tiếng Việt, thời gian hiển thị theo giờ Việt Nam dạng ngày/tháng/năm giờ:phút:giây, và số tiền dạng “19.000.000 đ”. Màu chủ đạo là xanh dương (\#1d4ed8), menu nền xanh đậm (\#0b1f3a), nền trang xám nhạt (\#f3f5f9), phông chữ không chân và các góc bo 8 điểm ảnh. Các thành phần giao diện lấy từ bộ Ant Design để có hình thức thống nhất.
+
+Mọi trang dùng chung một bố cục, như Hình~\ref{fig:wf-bo-cuc}: menu bên trái chỉ hiện các mục mà vai trò được dùng, kèm tên và chức danh của người đăng nhập; phần nội dung gồm tiêu đề trang với một dòng mô tả, vùng bộ lọc hoặc thông báo, rồi nội dung chính. Các quy ước sau được áp dụng thống nhất trên mọi trang: (i) trạng thái được hiển thị bằng nhãn màu cố định, vàng cho Chờ duyệt, xanh dương cho Đã xác nhận, xám cho Đã bác bỏ, xanh lá cho Đã ra quyết định, và thanh tiến độ cho video đang xử lý; (ii) biển số luôn hiển thị bằng phông chữ đơn cách trong một khung, viền liền khi biển số đã được người xác nhận, viền nét đứt khi chỉ là kết quả đọc của máy, và viền nét đứt màu cam khi kết quả đọc chưa chắc chắn; (iii) hành động chính là nút xanh đặt bên phải, hành động phủ định như Bác bỏ hay Thu hồi xác nhận là nút viền đỏ; (iv) thao tác không thể hoàn tác được thực hiện trong hộp thoại có lời nhắc, ví dụ “Quyết định đã ban hành không thể sửa hoặc xoá”; và (v) kết quả của mỗi thao tác được báo bằng thông báo ngắn, còn những điểm người kiểm duyệt cần chú ý được đặt trong khung cảnh báo nền vàng.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize, box/.style={draw, fill=gray!8, align=center, inner sep=2pt}]
+  \draw[thick] (0,0) rectangle (12,7);
+  \node[box, fill=gray!25, minimum width=2.6cm, minimum height=7cm, anchor=south west] at (0,0) {Menu bên trái\\[3pt] logo\\ các mục\\ theo vai trò\\[40pt] tài khoản\\ Đăng xuất};
+  \node[box, minimum width=9cm, minimum height=1cm, anchor=north west] at (2.8,6.8) {Tiêu đề trang và một dòng mô tả};
+  \node[box, minimum width=9cm, minimum height=0.8cm, anchor=north west] at (2.8,5.6) {Bộ lọc, ô tìm kiếm hoặc thông báo của trang};
+  \node[box, minimum width=9cm, minimum height=4.3cm, anchor=north west] at (2.8,4.6) {Nội dung chính:\\ thẻ số liệu, bảng, biểu mẫu hoặc chi tiết};
+\end{tikzpicture}
+\caption{Thiết kế bố cục chung của các trang}
+\label{fig:wf-bo-cuc}
+\end{figure}
+
+Trang chi tiết trường hợp vi phạm là trang quan trọng nhất, được thiết kế như Hình~\ref{fig:wf-truong-hop}. Cột trái, rộng gấp đôi, dành cho bằng chứng: đoạn video, ba ảnh trước, trong và sau thời điểm vi phạm, rồi lý do hệ thống đưa ra cùng các cảnh báo. Cột phải xếp các khối theo đúng thứ tự của quy trình: biển số, khối duyệt (hoặc kết quả duyệt), khối tra cứu chủ phương tiện và lịch sử xử lý. Nhờ vậy, người kiểm duyệt đọc trang từ trên xuống cũng là đi qua các bước của quy trình, và không cần rời trang để xác nhận, tra cứu hay lập quyết định.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize, box/.style={draw, fill=gray!8, align=center, inner sep=2pt}]
+  \draw[thick] (0,0) rectangle (12,8.6);
+  \node[box, fill=gray!25, minimum width=11.6cm, minimum height=0.9cm, anchor=north west] at (0.2,8.4) {Trường hợp số N: camera, thời điểm, loại vi phạm, trạng thái};
+  \node[box, minimum width=7.6cm, minimum height=3.6cm, anchor=north west] at (0.2,7.3) {Clip bằng chứng};
+  \node[box, minimum width=2.4cm, minimum height=1.3cm, anchor=north west] at (0.2,3.5) {Ảnh trước};
+  \node[box, minimum width=2.4cm, minimum height=1.3cm, anchor=north west] at (2.8,3.5) {Ảnh lúc\\ vi phạm};
+  \node[box, minimum width=2.4cm, minimum height=1.3cm, anchor=north west] at (5.4,3.5) {Ảnh sau};
+  \node[box, minimum width=7.6cm, minimum height=1.8cm, anchor=north west] at (0.2,2.0) {Lý do phát hiện và các cảnh báo};
+  \node[box, minimum width=3.8cm, minimum height=1.5cm, anchor=north west] at (8.0,7.3) {Biển số: ảnh,\\ kết quả đọc, độ tin cậy};
+  \node[box, minimum width=3.8cm, minimum height=1.8cm, anchor=north west] at (8.0,5.6) {Duyệt trường hợp\\ hoặc Kết quả duyệt};
+  \node[box, minimum width=3.8cm, minimum height=1.7cm, anchor=north west] at (8.0,3.6) {Tra cứu chủ\\ phương tiện};
+  \node[box, minimum width=3.8cm, minimum height=1.5cm, anchor=north west] at (8.0,1.7) {Lịch sử xử lý};
+\end{tikzpicture}
+\caption{Thiết kế trang chi tiết trường hợp vi phạm}
+\label{fig:wf-truong-hop}
+\end{figure}
+
+\subsection{Thiết kế lớp}
+
+Hình~\ref{fig:lop-chinh} trình bày ba lớp chủ đạo của hệ thống. Lớp \texttt{ReviewService} là lõi của dịch vụ phát hiện, không phụ thuộc HTTP: phương thức \texttt{submit} kiểm tra và nhận một video thành công việc; \texttt{status}, \texttt{records} và \texttt{file} trả về trạng thái, bản ghi và tệp bằng chứng của công việc; \texttt{run\_next} lấy công việc kế tiếp trong hàng đợi và chạy đường ống; \texttt{remove\_old} xóa thư mục của các công việc quá hạn lưu giữ. Lớp này giữ bảng công việc (\texttt{JobStore}), các thư mục công việc (\texttt{JobFolders}) và đường ống đã nạp sẵn mô hình (\texttt{Pipeline}), nên các mô hình chỉ được nạp một lần khi dịch vụ khởi động.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/lop_chinh.png}
+\caption{Thiết kế các lớp chủ đạo}
+\label{fig:lop-chinh}
+\end{figure}
+
+Lớp \texttt{RedLightRule} cài đặt luật vượt đèn đỏ. Nó giữ cấu hình cảnh của camera (\texttt{RedLightScene}) và các tham số của luật (\texttt{RedLightSettings}). Phương thức \texttt{frame\_observers} trả về bộ đọc đèn tín hiệu, được gọi ở mọi khung hình trong lượt xử lý chung. Phương thức \texttt{evaluate} nhận toàn bộ quan sát của video, gọi \texttt{crossing} để tìm thời điểm mỗi quỹ đạo vượt vạch dừng, \texttt{lane\_of} để xác định làn và đèn điều khiển làn đó, \texttt{judge} để kết luận theo trạng thái đèn, và \texttt{deduplicate} để gộp các trường hợp gần nhau về thời gian và vị trí, vốn là cùng một phương tiện.
+
+Lớp \texttt{Worker} của hệ thống kiểm duyệt chạy theo vòng, các vòng cách nhau một khoảng cấu hình được, mặc định năm giây. Phương thức \texttt{run\_once} lần lượt gọi \texttt{submit} để gửi các video vừa nhận sang dịch vụ phát hiện, \texttt{follow} để cập nhật tiến độ của các công việc đang chạy, và \texttt{import\_one} để nhập kết quả của một công việc đã xong. Một bước mà dịch vụ phát hiện chưa trả lời được thì để sang vòng sau, nên worker không dừng khi dịch vụ tạm ngừng. Việc nhập kết quả có tính lặp lại an toàn: mã sự kiện của mỗi trường hợp là duy nhất, nên một worker bị dừng giữa chừng sẽ bỏ qua những gì đã nhập và tiếp tục phần còn lại.
+
+Hình~\ref{fig:tt-gui-video} là biểu đồ trình tự của use case Gửi video và quá trình xử lý video sau đó. API trả lời ngay sau khi lưu tệp, rồi worker đưa video qua dịch vụ phát hiện trong các vòng tiếp theo, trong khi giao diện định kỳ làm mới danh sách video để hiển thị tiến độ.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/tt_gui_video.png}
+\caption{Biểu đồ trình tự gửi và xử lý video}
+\label{fig:tt-gui-video}
+\end{figure}
+
+Hình~\ref{fig:tt-xac-nhan} là biểu đồ trình tự của use case Xác nhận vi phạm, tiếp nối bằng Tra cứu chủ phương tiện. Điểm quan trọng là câu lệnh cập nhật chỉ có hiệu lực khi trường hợp còn ở trạng thái Chờ duyệt: nếu một người có thẩm quyền khác đã thao tác trước, câu lệnh không cập nhật dòng nào và API trả về mã 409.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/tt_xac_nhan.png}
+\caption{Biểu đồ trình tự xác nhận vi phạm và tra cứu chủ phương tiện}
+\label{fig:tt-xac-nhan}
+\end{figure}
+
+Hình~\ref{fig:tt-quyet-dinh} là biểu đồ trình tự của use case Ban hành quyết định xử phạt. API kiểm tra lại trạng thái, chủ phương tiện và khung tiền phạt ngay khi ban hành, rồi lấy khóa tư vấn của năm hiện tại trước khi tính số thứ tự, nên hai quyết định ban hành cùng lúc không bao giờ nhận cùng một số.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/tt_quyet_dinh.png}
+\caption{Biểu đồ trình tự ban hành quyết định xử phạt}
+\label{fig:tt-quyet-dinh}
+\end{figure}
+
+\subsection{Thiết kế cơ sở dữ liệu}
+
+Hình~\ref{fig:csdl-erd} là biểu đồ thực thể liên kết của hệ thống kiểm duyệt. Cơ sở dữ liệu PostgreSQL gồm mười một bảng chia thành hai lược đồ. Lược đồ \texttt{review} chứa dữ liệu của ứng dụng: tài khoản (\texttt{users}) và phiên đăng nhập (\texttt{sessions}); camera (\texttt{cameras}); video nhận được (\texttt{segments}); trường hợp vi phạm (\texttt{cases}) và lịch sử thao tác (\texttt{case\_events}); khung tiền phạt (\texttt{fine\_rules}), căn cứ pháp lý (\texttt{legal\_bases}) và quyết định (\texttt{decisions}). Lược đồ \texttt{registry} chứa sổ đăng ký mô phỏng: chủ phương tiện (\texttt{owners}) và phương tiện (\texttt{vehicles}). Việc tách lược đồ thể hiện rằng sổ đăng ký thuộc về một cơ quan khác, và ứng dụng chỉ đọc nó qua giao diện \texttt{VehicleRegistry}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/csdl_erd.png}
+\caption{Biểu đồ thực thể liên kết của cơ sở dữ liệu kiểm duyệt}
+\label{fig:csdl-erd}
+\end{figure}
+
+Nhiều quy tắc nghiệp vụ được đặt ngay trong cơ sở dữ liệu bằng ràng buộc, để không thể bị vượt qua dù dữ liệu được ghi từ đâu. Các cột trạng thái, vai trò, loại vi phạm và loại xe có ràng buộc kiểm tra chỉ nhận các giá trị đã định. Cột \texttt{event\_id} của trường hợp là duy nhất, giúp việc nhập kết quả có tính lặp lại an toàn. Mỗi trường hợp có tối đa một quyết định, và cặp năm cùng số thứ tự của quyết định là duy nhất, vì số quyết định bắt đầu lại từ 1 mỗi năm. Mỗi cặp loại vi phạm và loại xe có đúng một khung tiền phạt, với mức tối thiểu dương và không lớn hơn mức tối đa. Các cột kiểu JSONB lưu những dữ liệu cần giữ nguyên trạng: bản ghi gốc của dịch vụ phát hiện kèm cấu hình đã sinh ra nó, đường dẫn các tệp bằng chứng, và bản sao thông tin người ban hành, chủ phương tiện, phương tiện và hành vi trong mỗi quyết định. Phiên đăng nhập chỉ lưu bản băm của mã phiên. Lược đồ được tạo và nâng cấp bằng ba bước chuyển đổi của Alembic.
+
+Trạng thái của trường hợp vi phạm và của video là hai cột quan trọng nhất. Hình~\ref{fig:tt-trang-thai} trình bày các trạng thái của trường hợp vi phạm, và Hình~\ref{fig:tt-video} trình bày các trạng thái của video. Mọi chuyển trạng thái đều được thực hiện bằng một câu lệnh cập nhật có điều kiện trên trạng thái hiện tại, và mỗi chuyển trạng thái của trường hợp đều ghi một dòng vào \texttt{case\_events}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth,height=0.72\textheight,keepaspectratio]{figures/tt_trang_thai.png}
+\caption{Biểu đồ trạng thái của trường hợp vi phạm}
+\label{fig:tt-trang-thai}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth,height=0.72\textheight,keepaspectratio]{figures/tt_video.png}
+\caption{Biểu đồ trạng thái của video}
+\label{fig:tt-video}
+\end{figure}
+
+Dịch vụ phát hiện dùng một cơ sở dữ liệu riêng, nhỏ hơn nhiều: một bảng \texttt{jobs} trong SQLite lưu mã công việc, camera, thời điểm bắt đầu ghi, tệp video, thời lượng video, thời gian xử lý ước tính, trạng thái, giai đoạn, tiến độ theo số khung hình, các mốc thời gian và lý do thất bại nếu có. Bảng này đủ để dịch vụ báo đúng trạng thái của mọi công việc sau khi khởi động lại; công việc đang chạy dở khi dịch vụ dừng được đánh dấu thất bại kèm lý do.
+
+\section{Xây dựng ứng dụng}
+
+\subsection{Thư viện và công cụ sử dụng}
+
+Bảng~\ref{tab:cong-cu} liệt kê các ngôn ngữ, thư viện và công cụ được dùng, với phiên bản đọc từ môi trường chạy trên máy chủ và máy phát triển.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{4.2cm}|}
+\hline
+\textbf{Mục đích} & \textbf{Công cụ} & \textbf{Phiên bản} & \textbf{Địa chỉ} \\
+\hline
+\endhead
+Ngôn ngữ phía máy chủ & Python & 3.11.18 & \url{https://www.python.org} \\
+\hline
+Học sâu & PyTorch (CUDA 13.2) & 2.15.0 & \url{https://pytorch.org} \\
+\hline
+Phát hiện phương tiện & Ultralytics (mô hình YOLO26m) & 8.4.197 & \url{https://docs.ultralytics.com} \\
+\hline
+Theo vết phương tiện & BoxMOT & 26.0.0 & \url{https://github.com/mikel-brostrom/boxmot} \\
+\hline
+Xử lý ảnh và video & OpenCV & 5.0.0 & \url{https://opencv.org} \\
+\hline
+Chạy mô hình biển số & ONNX Runtime GPU & 1.31.1 & \url{https://onnxruntime.ai} \\
+\hline
+Phát hiện biển số & open-image-models & 0.6.0 & \url{https://github.com/ankandrew/open-image-models} \\
+\hline
+Nhận dạng ký tự biển số & fast-plate-ocr & 1.1.0 & \url{https://github.com/ankandrew/fast-plate-ocr} \\
+\hline
+API REST & FastAPI, Uvicorn & 0.165.0, 0.54.0 & \url{https://fastapi.tiangolo.com} \\
+\hline
+Truy cập dữ liệu, chuyển đổi lược đồ & SQLAlchemy, Alembic, psycopg & 2.1.9, 1.20.1, 3.3.9 & \url{https://www.sqlalchemy.org} \\
+\hline
+Cơ sở dữ liệu & PostgreSQL & 16.16 & \url{https://www.postgresql.org} \\
+\hline
+Băm mật khẩu & pwdlib (Argon2) & 0.4.2 & \url{https://github.com/frankie567/pwdlib} \\
+\hline
+Sinh sổ đăng ký mô phỏng & Faker & 40.54.0 & \url{https://faker.readthedocs.io} \\
+\hline
+Kiểm thử phía máy chủ & pytest & 9.2.0 & \url{https://pytest.org} \\
+\hline
+Ngôn ngữ phía giao diện & TypeScript, Node.js & 5.9.3, 24.19.0 & \url{https://www.typescriptlang.org} \\
+\hline
+Thư viện giao diện & React, Ant Design, React Router & 19.3.1, 6.7.1, 8.5.2 & \url{https://react.dev} \\
+\hline
+Quản lý dữ liệu từ API & TanStack Query & 5.108.0 & \url{https://tanstack.com/query} \\
+\hline
+Đóng gói giao diện & Vite & 8.3.8 & \url{https://vite.dev} \\
+\hline
+Kiểm thử giao diện & Vitest, Mock Service Worker & 5.1.1, 2.15.0 & \url{https://vitest.dev} \\
+\hline
+Sinh kiểu từ hợp đồng API & openapi-typescript & 7.13.0 & \url{https://openapi-ts.dev} \\
+\hline
+Đóng gói và triển khai & Docker & 27.3.1 & \url{https://www.docker.com} \\
+\hline
+Thực nghiệm & Jupyter Notebook & -- & \url{https://jupyter.org} \\
+\hline
+Môi trường lập trình & Visual Studio Code & 1.146.0 & \url{https://code.visualstudio.com} \\
+\hline
+\caption{Danh sách thư viện và công cụ sử dụng}
+\label{tab:cong-cu}
+\end{longtable}
+
+\subsection{Kết quả đạt được}
+
+Sản phẩm của đồ án gồm sáu thành phần: (i) dịch vụ phát hiện vi phạm, là gói Python \texttt{tvd} được đóng gói thành ảnh Docker \texttt{tvd-service}; (ii) hệ thống kiểm duyệt phía máy chủ, là gói Python \texttt{tvd\_review} gồm API, worker và công cụ quản trị (tạo tài khoản, nạp camera, sinh sổ đăng ký mô phỏng, xuất kết quả để phát lại), kèm ba bước chuyển đổi lược đồ; (iii) ứng dụng web kiểm duyệt; (iv) hợp đồng API theo chuẩn OpenAPI với 22 thao tác; (v) mười một notebook thực nghiệm cùng gói Python \texttt{traffic\_violation\_detection} của giai đoạn thực nghiệm, là đối chứng cho mã của dịch vụ; và (vi) các tệp cấu hình, gồm ba camera và bốn tệp tham số cho các thành phần. Bảng~\ref{tab:thong-ke} thống kê quy mô của các thành phần chính.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{4.0cm}|p{1.4cm}|p{1.8cm}|p{1.3cm}|p{2.0cm}|p{1.7cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Số tệp mã} & \textbf{Số dòng mã} & \textbf{Số lớp} & \textbf{Tệp, dòng kiểm thử} & \textbf{Số ca kiểm thử} \\
+\hline
+Dịch vụ phát hiện (\texttt{tvd}) & 60 & 4.221 & 88 & 42; 3.387 & 383 \\
+\hline
+Gói thực nghiệm (\texttt{traffic\_\allowbreak violation\_\allowbreak detection}) & 14 & 3.074 & -- & 16; 3.519 & 469 \\
+\hline
+API và worker kiểm duyệt (\texttt{tvd\_review}) & 55 & 2.900 & 79 & 27; 1.945 & 204 \\
+\hline
+Ứng dụng web (10 trang) & 48 & 5.175 & -- & 15; 1.135 & 126 \\
+\hline
+Hợp đồng API (22 thao tác) & 1 & 938 & -- & -- & -- \\
+\hline
+\end{tabular}
+\caption{Thống kê quy mô mã nguồn}
+\label{tab:thong-ke}
+\end{table}
+
+\subsection{Minh họa các chức năng chính}
+
+Các hình trong mục này được chụp từ hệ thống chạy trên máy chủ, với dữ liệu thật: video thử nghiệm được gửi qua trang Giả lập camera, xử lý bởi dịch vụ phát hiện trên GPU, rồi được kiểm duyệt trên giao diện. Video thử nghiệm là cảnh giao thông ban đêm có đèn tín hiệu là hình mô phỏng chèn vào video; hệ thống ghi rõ điều này trong cảnh báo của từng trường hợp. Thông tin chủ phương tiện trong các hình là dữ liệu sinh ngẫu nhiên.
+
+Hình~\ref{fig:gd-tong-quan} là trang Tổng quan của người có thẩm quyền. Hàng thẻ trên cùng cho biết số trường hợp theo từng trạng thái và số video đang xử lý; người có thẩm quyền thấy thêm số quyết định đã ban hành và tổng tiền phạt. Biểu đồ bên trái thống kê số trường hợp theo ngày trong 14 ngày gần nhất, và khối bên phải phân bố các trường hợp theo loại vi phạm và theo camera. Các thẻ trạng thái là liên kết tới danh sách trường hợp đã được lọc sẵn theo trạng thái đó.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_tong_quan_tq.png}
+\caption{Trang Tổng quan của người có thẩm quyền}
+\label{fig:gd-tong-quan}
+\end{figure}
+
+Hình~\ref{fig:gd-gia-lap} là trang Giả lập camera sau khi gửi video. Người có thẩm quyền chọn camera, thời điểm bắt đầu ghi và tệp video; hệ thống nhận video, đưa vào hàng đợi và cung cấp liên kết tới trang của video vừa tạo. Hình~\ref{fig:gd-video-xu-ly} là danh sách video trong lúc một video đang được xử lý: dòng đầu tiên hiển thị trạng thái Đang xử lý, giai đoạn hiện tại (theo vết phương tiện) và tiến độ 36\%, còn các video trước đã hoàn tất kèm số trường hợp tìm được. Danh sách tự làm mới trong khi còn video đang xử lý.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_gia_lap_camera_xong.png}
+\caption{Trang Giả lập camera sau khi gửi video}
+\label{fig:gd-gia-lap}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_video_dang_xu_ly.png}
+\caption{Danh sách video khi một video đang được xử lý}
+\label{fig:gd-video-xu-ly}
+\end{figure}
+
+Hình~\ref{fig:gd-truong-hop-ds} là danh sách trường hợp vi phạm, mới nhất trước, với bộ lọc theo trạng thái, loại vi phạm, camera, khoảng ngày và ô tìm theo biển số. Mỗi dòng có ảnh thu nhỏ của thời điểm vi phạm, loại vi phạm, loại phương tiện, thời điểm, camera, biển số và trạng thái. Biển số của trường hợp chờ duyệt có viền nét đứt vì mới là kết quả đọc của máy, còn biển số của trường hợp đã ra quyết định có viền liền vì đã được người xác nhận. Ảnh của các trường hợp đã bác bỏ được thay bằng chữ “Đã xoá”, vì bằng chứng bị xóa khi bác bỏ.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_truong_hop_ds.png}
+\caption{Danh sách trường hợp vi phạm}
+\label{fig:gd-truong-hop-ds}
+\end{figure}
+
+Hình~\ref{fig:gd-cho-duyet} là trang chi tiết của một trường hợp chờ duyệt, theo đúng bố cục ở Hình~\ref{fig:wf-truong-hop}. Đoạn video bằng chứng dài năm giây; ba ảnh bên dưới vẽ vạch dừng và trạng thái đèn mà luật đã đọc tại từng thời điểm. Ở trường hợp này, phương tiện bị che khi vượt vạch, nên ảnh đầu tiên được ghi là “Lúc vi phạm (ước lượng)” và khối Lý do phát hiện có cảnh báo “Thời điểm vượt vạch được ước lượng (xe bị che)”. Câu giải thích trong khối Lý do phát hiện do dịch vụ phát hiện sinh ra, hiện vẫn bằng tiếng Anh. Khối Biển số cho thấy hệ thống đọc được biển số với 100\% số khung hình thống nhất, nên ô biển số được điền sẵn; vì biển số không theo mẫu biển số Việt Nam, giao diện hiển thị cảnh báo nhưng vẫn cho xác nhận.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_truong_hop_cho_duyet.png}
+\caption{Trang chi tiết của một trường hợp chờ duyệt}
+\label{fig:gd-cho-duyet}
+\end{figure}
+
+Hình~\ref{fig:gd-da-xac-nhan} là một trường hợp khác ngay sau khi được xác nhận. Khối Kết quả duyệt ghi biển số đã xác nhận “theo OCR”, nghĩa là trùng với kết quả máy đọc được, cùng người duyệt và thời điểm duyệt, kèm hai nút Sửa biển số và Thu hồi xác nhận. Khối Tra cứu chủ phương tiện hiển thị chủ phương tiện và phương tiện tìm thấy trong sổ đăng ký, khung tiền phạt từ 18.000.000 đ đến 20.000.000 đ theo điểm b khoản 9 Điều 6 Nghị định 168/2024/NĐ-CP, và nút Lập quyết định xử phạt. Khối Lịch sử xử lý ghi lại thao tác xác nhận.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_truong_hop_da_xac_nhan.png}
+\caption{Trường hợp đã xác nhận, kèm kết quả tra cứu chủ phương tiện}
+\label{fig:gd-da-xac-nhan}
+\end{figure}
+
+Hình~\ref{fig:gd-lap-quyet-dinh} là hộp thoại lập quyết định. Hộp thoại tóm tắt người vi phạm, phương tiện, hành vi, thời điểm, điều khoản áp dụng và khung tiền phạt; số tiền được điền sẵn bằng mức giữa của khung, 19.000.000 đ, và có lời nhắc rằng quyết định đã ban hành không thể sửa hoặc xóa. Hình~\ref{fig:gd-quyet-dinh} là quyết định số 4/QĐ-XPHC vừa ban hành, trình bày theo khổ A4 với quốc hiệu, đơn vị ban hành, các căn cứ pháp lý, thông tin người vi phạm, hành vi, thời gian và địa điểm, mức phạt bằng số và bằng chữ, cùng dòng chữ “BẢN DEMO – KHÔNG CÓ GIÁ TRỊ PHÁP LÝ” ở đầu trang và in chìm trên nền. Nút In / Lưu PDF in trang hoặc lưu thành tệp PDF.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_lap_quyet_dinh.png}
+\caption{Hộp thoại lập quyết định xử phạt}
+\label{fig:gd-lap-quyet-dinh}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_quyet_dinh.png}
+\caption{Quyết định xử phạt trình bày theo khổ A4}
+\label{fig:gd-quyet-dinh}
+\end{figure}
+
+Hình~\ref{fig:gd-can-bo} là cùng trường hợp ở Hình~\ref{fig:gd-da-xac-nhan}, sau khi đã ra quyết định, khi một cán bộ nghiệp vụ đăng nhập. Menu chỉ còn bốn mục, không có Quyết định xử phạt và Giả lập camera. Trang không có khối tra cứu chủ phương tiện, không có nút thao tác, và lịch sử chỉ ghi “Ban hành quyết định” mà không có số quyết định hay số tiền. Các giới hạn này được kiểm tra ở API, nên cán bộ cũng không lấy được các thông tin đó bằng cách gọi API trực tiếp.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/gd_truong_hop_can_bo.png}
+\caption{Trang chi tiết trường hợp khi cán bộ nghiệp vụ đăng nhập}
+\label{fig:gd-can-bo}
+\end{figure}
+
+\section{Kiểm thử}
+
+Hệ thống được kiểm thử ở nhiều mức, mỗi mức dùng kỹ thuật phù hợp. Ở mức đơn vị, các thuật toán và quy tắc được kiểm thử bằng pytest với các đối tượng giả: bộ phát hiện và bộ theo vết giả cho đường ống, dịch vụ phát hiện giả cho worker. Các ca kiểm thử được thiết kế theo kỹ thuật hộp đen: phân lớp tương đương và giá trị biên cho dữ liệu nhập (độ dài biển số từ 5 đến 12 ký tự, số tiền trong khung phạt), và kiểm thử chuyển trạng thái cho trường hợp vi phạm và video. Ở mức đối chiếu, mã của dịch vụ phải cho kết quả trùng khớp với các notebook thực nghiệm trên cùng video, nên mọi thay đổi làm lệch kết quả đã đánh giá đều bị phát hiện. Ở mức API, các ca kiểm thử gọi API qua bộ kiểm thử của FastAPI trên một PostgreSQL thật chạy trong Docker; mỗi lần chạy tạo và xóa một cơ sở dữ liệu riêng. Hai nhóm kiểm thử đặc biệt bảo vệ các yêu cầu quan trọng: kiểm thử phân quyền gọi mọi đường dẫn của API với ba trường hợp (không đăng nhập, cán bộ, người có thẩm quyền), và kiểm thử hợp đồng so đặc tả do FastAPI sinh ra với hợp đồng OpenAPI. Ở mức giao diện, các trang được kiểm thử bằng Vitest và React Testing Library, với API giả lập theo hợp đồng bằng Mock Service Worker. Cuối cùng, toàn bộ quy trình được chạy thử đầu cuối trên máy chủ qua trình duyệt, như ở mục 4.3.3.
+
+Bảng~\ref{tab:kt-kiem-duyet} trình bày các ca kiểm thử của chức năng kiểm duyệt trường hợp vi phạm, gồm xác nhận, bác bỏ, thu hồi xác nhận và sửa biển số.
+
+\begin{longtable}{|p{0.7cm}|>{\raggedright\arraybackslash}p{6.0cm}|>{\raggedright\arraybackslash}p{5.2cm}|p{1.3cm}|}
+\hline
+\textbf{STT} & \textbf{Tình huống kiểm thử} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\
+\hline
+\endhead
+1 & Xác nhận với biển số trùng kết quả đọc chắc chắn của máy nhưng gõ theo cách khác (thêm dấu gạch, chữ thường) & Biển số được chuẩn hóa; nguồn biển số là kết quả đọc của máy & Đạt \\
+\hline
+2 & Xác nhận với biển số khác kết quả đọc của máy & Nguồn biển số là người kiểm duyệt & Đạt \\
+\hline
+3 & Xác nhận khi kết quả đọc chỉ là chưa chắc chắn & Nguồn biển số luôn là người kiểm duyệt & Đạt \\
+\hline
+4 & Xác nhận lần thứ hai cùng một trường hợp & Lần đầu thành công (200), lần hai bị từ chối (409) & Đạt \\
+\hline
+5 & Xác nhận với biển số quá ngắn & Bị từ chối (422), trường hợp vẫn chờ duyệt & Đạt \\
+\hline
+6 & Xác nhận một trường hợp là xe đạp & Bị từ chối (422): xe đạp chỉ có thể bác bỏ & Đạt \\
+\hline
+7 & Bác bỏ với lý do chỉ gồm khoảng trắng & Bị từ chối (422) & Đạt \\
+\hline
+8 & Bác bỏ một trường hợp chờ duyệt & Tệp bằng chứng bị xóa; tải đoạn video trả về 404 & Đạt \\
+\hline
+9 & Thu hồi xác nhận kèm lý do & Trường hợp chuyển sang Đã bác bỏ, lịch sử ghi trạng thái trước đó & Đạt \\
+\hline
+10 & Bác bỏ một trường hợp đã ra quyết định & Bị từ chối (409) & Đạt \\
+\hline
+11 & Sửa biển số khi trường hợp còn chờ duyệt, rồi sau khi đã xác nhận & Lần đầu bị từ chối (409); lần sau thành công, lịch sử lưu biển số trước và sau & Đạt \\
+\hline
+12 & Cán bộ xem lịch sử thao tác & Lịch sử hiện đủ, theo thứ tự cũ trước & Đạt \\
+\hline
+\caption{Các ca kiểm thử chức năng kiểm duyệt trường hợp vi phạm}
+\label{tab:kt-kiem-duyet}
+\end{longtable}
+
+Bảng~\ref{tab:kt-quyet-dinh} trình bày các ca kiểm thử của chức năng ban hành quyết định xử phạt.
+
+\begin{longtable}{|p{0.7cm}|>{\raggedright\arraybackslash}p{6.0cm}|>{\raggedright\arraybackslash}p{5.2cm}|p{1.3cm}|}
+\hline
+\textbf{STT} & \textbf{Tình huống kiểm thử} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\
+\hline
+\endhead
+1 & Ban hành quyết định cho trường hợp đã xác nhận và tìm thấy chủ phương tiện & Thành công (201); quyết định chứa đủ bản sao thông tin người ban hành, chủ phương tiện, phương tiện, hành vi, căn cứ và số tiền & Đạt \\
+\hline
+2 & Xem trường hợp sau khi ban hành & Trạng thái Đã ra quyết định; lịch sử ghi việc ban hành & Đạt \\
+\hline
+3 & Ban hành lần thứ hai cho cùng trường hợp & Bị từ chối (409) & Đạt \\
+\hline
+4 & Số tiền nằm ngoài khung tiền phạt & Bị từ chối (422) & Đạt \\
+\hline
+5 & Trường hợp có biển số không có trong sổ đăng ký & Bị từ chối (409) & Đạt \\
+\hline
+6 & Ban hành hai quyết định trong năm, rồi một quyết định lúc 00:30 ngày 1/1 năm sau theo giờ Việt Nam & Số 1/QĐ-XPHC, 2/QĐ-XPHC, rồi lại 1/QĐ-XPHC & Đạt \\
+\hline
+7 & Đổi tên chủ phương tiện trong sổ đăng ký sau khi ban hành & Quyết định vẫn giữ tên tại thời điểm ban hành & Đạt \\
+\hline
+8 & Liệt kê quyết định & Mới nhất trước & Đạt \\
+\hline
+9 & Cán bộ xem trường hợp đã ra quyết định & Không thấy số quyết định và số tiền & Đạt \\
+\hline
+10 & Xem một quyết định không tồn tại & Không tìm thấy (404) & Đạt \\
+\hline
+\caption{Các ca kiểm thử chức năng ban hành quyết định xử phạt}
+\label{tab:kt-quyet-dinh}
+\end{longtable}
+
+Bảng~\ref{tab:kt-den-do} trình bày các ca kiểm thử của luật vượt đèn đỏ trong dịch vụ phát hiện. Các ca đầu dùng quỹ đạo dựng sẵn để kiểm tra từng điều kiện của luật; ca cuối chạy luật trên mọi đoạn video đánh giá, với cả hai phiên bản luật và cả camera cố định lẫn camera chuyển động, và so với kết quả của notebook.
+
+\begin{longtable}{|p{0.7cm}|>{\raggedright\arraybackslash}p{6.0cm}|>{\raggedright\arraybackslash}p{5.2cm}|p{1.3cm}|}
+\hline
+\textbf{STT} & \textbf{Tình huống kiểm thử} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\
+\hline
+\endhead
+1 & Xe vượt vạch khi đèn đỏ và đi tiếp & Là trường hợp nghi vi phạm, kèm thời điểm và lý do & Đạt \\
+\hline
+2 & Cùng quỹ đạo khi đèn xanh, vàng, không đọc được hoặc mâu thuẫn & Đèn xanh, vàng: không vi phạm; không đọc được, mâu thuẫn: không đánh giá được & Đạt \\
+\hline
+3 & Xe dừng trên vạch & Không phải trường hợp nghi vi phạm & Đạt \\
+\hline
+4 & Xe rẽ phải khi đèn đỏ & Không phải trường hợp nghi vi phạm & Đạt \\
+\hline
+5 & Hộp bao chạm mép ảnh & Không đánh giá được & Đạt \\
+\hline
+6 & Xe ở làn rẽ trái & Được xét theo đèn rẽ trái & Đạt \\
+\hline
+7 & Xe không vượt vạch & Không có bản ghi & Đạt \\
+\hline
+8 & Tham số cấu hình sai & Báo lỗi nêu tên tham số & Đạt \\
+\hline
+9 & Chạy luật trên mọi đoạn video đánh giá, hai phiên bản luật, camera cố định và chuyển động & Kết quả trùng khớp với notebook & Đạt \\
+\hline
+\caption{Các ca kiểm thử luật vượt đèn đỏ}
+\label{tab:kt-den-do}
+\end{longtable}
+
+Bảng~\ref{tab:kt-tong-hop} tổng hợp kết quả chạy toàn bộ các bộ kiểm thử trên máy chủ ngày 30/11/2026. Tất cả 1.182 ca kiểm thử đều đạt. Ngoài các ca tự động, quy trình đầu cuối được chạy thử thủ công qua trình duyệt trên dữ liệu thật, như ở mục 4.3.3. Chất lượng của các thành phần trí tuệ nhân tạo, như độ phủ của phát hiện và theo vết, độ chính xác của luật vượt đèn đỏ và kết quả đọc biển số, không thuộc phạm vi kiểm thử phần mềm mà được đánh giá trên dữ liệu có nhãn, trình bày ở Chương 5.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{5.4cm}|p{1.4cm}|p{1.6cm}|p{2.0cm}|p{1.6cm}|}
+\hline
+\textbf{Bộ kiểm thử} & \textbf{Số tệp} & \textbf{Số ca} & \textbf{Thời gian chạy} & \textbf{Kết quả} \\
+\hline
+Dịch vụ phát hiện và gói thực nghiệm (pytest) & 58 & 852 & 236,7 s & Đạt hết \\
+\hline
+API và worker kiểm duyệt (pytest, PostgreSQL) & 27 & 204 & 35,3 s & Đạt hết \\
+\hline
+Ứng dụng web (Vitest) & 15 & 126 & 35,0 s & Đạt hết \\
+\hline
+\textbf{Tổng} & \textbf{100} & \textbf{1.182} & & \textbf{Đạt hết} \\
+\hline
+\end{tabular}
+\caption{Tổng hợp kết quả kiểm thử tự động}
+\label{tab:kt-tong-hop}
+\end{table}
+
+\section{Triển khai}
+
+Hình~\ref{fig:trien-khai} trình bày mô hình triển khai thử nghiệm. Toàn bộ phần máy chủ chạy trên một máy chủ dùng chung có GPU, với cấu hình ở Bảng~\ref{tab:may-chu}. Dịch vụ phát hiện chạy trong một container Docker xây dựng từ ảnh Python 3.11 rút gọn, dưới người dùng không phải quản trị, được cấp quyền dùng GPU, tự khởi động lại khi gặp lỗi và có bước kiểm tra sức khỏe định kỳ; thư mục công việc được gắn từ máy chủ và giữ trong bảy ngày. PostgreSQL 16 chạy trong một container riêng. API kiểm duyệt và worker chạy thành hai tiến trình trong môi trường Python của dự án. Mọi cổng chỉ mở ở địa chỉ nội bộ 127.0.0.1 của máy chủ; người dùng kết nối VPN, mở tunnel SSH tới cổng của API, và chạy giao diện web trên máy của mình với máy chủ Vite chuyển tiếp các yêu cầu \texttt{/api} qua tunnel. Việc đóng gói hệ thống kiểm duyệt thành các container chạy bằng một lệnh, với nginx phục vụ giao diện đã đóng gói, đã được thiết kế nhưng chưa thực hiện.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/trien_khai.png}
+\caption{Mô hình triển khai thử nghiệm}
+\label{fig:trien-khai}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|p{4.5cm}|p{8.5cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Cấu hình} \\
+\hline
+Hệ điều hành & Ubuntu 22.04.5 LTS \\
+\hline
+GPU & NVIDIA L40S, 46 GB bộ nhớ, trình điều khiển 580.173.02 \\
+\hline
+CPU, bộ nhớ & 4 lõi, 30 GB \\
+\hline
+Container & Docker 27.3.1: \texttt{tvd-service} (cổng 8040), PostgreSQL 16.16 (cổng 55432) \\
+\hline
+Tiến trình & API kiểm duyệt bằng Uvicorn (cổng 8051), worker kiểm duyệt \\
+\hline
+Truy cập & VPN và tunnel SSH; mọi cổng chỉ mở ở 127.0.0.1 \\
+\hline
+\end{tabular}
+\caption{Cấu hình máy chủ triển khai}
+\label{tab:may-chu}
+\end{table}
+
+Bảng~\ref{tab:thoi-gian} ghi lại bảy video đã đi qua hệ thống trong quá trình thử nghiệm, đọc từ cơ sở dữ liệu kiểm duyệt. Thời gian được tính từ lúc hệ thống nhận video đến lúc video hoàn tất, gồm cả thời gian chờ, xử lý và nhập kết quả. Cả hai camera thử nghiệm đều được khai báo là camera chuyển động, nên dịch vụ phải ước lượng chuyển động camera ở từng khung hình; thời gian xử lý vì thế xấp xỉ 0,2 đến 0,3 giây mỗi khung hình, tức khoảng 5 đến 7 giây cho mỗi giây của video 26 khung hình mỗi giây và khoảng 14 giây cho mỗi giây của video 60 khung hình mỗi giây. Với camera cố định, bước ước lượng chuyển động được bỏ qua: đo trên cùng video dài 27,2 giây, dịch vụ chỉ mất 38,7 giây, tức khoảng 0,7 lần thời gian thực. Từ các số đo này, dịch vụ đặt giới hạn độ dài video theo loại camera để luôn trả kết quả trong vòng hai giờ: khoảng 55 phút với camera cố định và khoảng 17 phút với camera chuyển động, đã tính hệ số an toàn 1,5.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|p{0.9cm}|p{3.4cm}|p{2.6cm}|p{1.4cm}|p{2.2cm}|p{1.6cm}|}
+\hline
+\textbf{Video} & \textbf{Camera} & \textbf{Thời lượng, số khung} & \textbf{Dung lượng} & \textbf{Nhận đến hoàn tất} & \textbf{Số trường hợp} \\
+\hline
+\#1 & Nút giao Trần Phú & 27,2 s; 715 & 36 MB & 197 s & 2 \\
+\hline
+\#2 & Nút giao Trần Phú (thiết bị) & 27,2 s; 715 & 36 MB & 188 s & 2 \\
+\hline
+\#3 & Đường Võ Văn Kiệt & 15,0 s; 900 & 10,9 MB & 217 s & 0 \\
+\hline
+\#4 & Nút giao Trần Phú & 27,2 s; 715 & 36 MB & 133 s & 2 \\
+\hline
+\#5 & Nút giao Trần Phú & 27,2 s; 715 & 36 MB & 131 s & 2 \\
+\hline
+\#6 & Nút giao Trần Phú & 27,2 s; 715 & 36 MB & 144 s & 2 \\
+\hline
+\#7 & Đường Võ Văn Kiệt & 15,0 s; 900 & 10,9 MB & 204 s & 0 \\
+\hline
+\end{tabular}
+\caption{Thời gian xử lý các video thử nghiệm}
+\label{tab:thoi-gian}
+\end{table}
+
+Chương này đã trình bày thiết kế, xây dựng, kiểm thử và triển khai của hệ thống. Hệ thống gồm hai hệ thống con giao tiếp qua API REST; dịch vụ phát hiện được tổ chức theo tầng với các thành phần thay thế được qua cấu hình, còn hệ thống kiểm duyệt đặt các quy tắc nghiệp vụ vào cả API lẫn ràng buộc của cơ sở dữ liệu. Toàn bộ quy trình từ khi gửi video đến khi in quyết định đã chạy trên dữ liệu thật, 1.182 ca kiểm thử tự động đều đạt, và các số đo khi vận hành cho thấy giới hạn hiện tại nằm ở bước ước lượng chuyển động camera trên CPU. Chương 5 trình bày chi tiết các giải pháp và đóng góp nổi bật của đồ án, cùng kết quả đánh giá định lượng các thành phần.
+
+\end{document}

@@ -1,0 +1,186 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Các chương trước đã trình bày hệ thống được xây dựng như thế nào. Chương này trình bày sáu vấn đề khó mà đồ án đã gặp và cách giải quyết từng vấn đề, mỗi mục gồm ba phần: vấn đề, giải pháp và kết quả. Mục 5.1 trình bày cách đồ án đánh giá được các thành phần khi thiếu video vi phạm. Mục 5.2 và 5.3 trình bày hai bài toán kỹ thuật khó nhất: xác định vượt đèn đỏ trên video thật và đọc biển số một cách đáng tin cậy. Mục 5.4, 5.5 và 5.6 trình bày chi tiết ba đóng góp đã nêu ở mục 1.3: quy trình kiểm duyệt bảo đảm con người quyết định, việc đánh giá định lượng từng thành phần, và kiến trúc cho phép thay thế thành phần mà vẫn tái lập được kết quả.
+
+\section{Đánh giá hệ thống khi thiếu video vi phạm}
+
+\subsection{Vấn đề}
+
+Để đánh giá một luật phát hiện vượt đèn đỏ, cần những video thỏa mãn đồng thời bốn điều kiện: (i) đèn tín hiệu và vạch dừng của cùng một làn đường nằm trong một khung hình, (ii) có những lần vượt đèn đỏ thật, (iii) biển số đủ rõ để đọc, và (iv) được phép sử dụng. Đồ án không tìm được bộ dữ liệu công khai nào thỏa mãn cả bốn điều kiện, nhất là cho giao thông Việt Nam, và không có điều kiện tự ghi hình tại một nút giao. Tìm kiếm trên mạng chỉ cho ra các số liệu thống kê về vi phạm chứ không cho ra video; phương án tự quay từ một cầu vượt dành cho người đi bộ đã được cân nhắc nhưng chưa thực hiện được. Bảng~\ref{tab:du-lieu} tóm tắt các video đã thu thập và lý do mỗi video chỉ dùng được cho một phần của bài toán. Với video cảnh đêm, đèn tín hiệu được phát hiện là hình vẽ khi ghép các khung hình: các tòa nhà sắc nét còn đèn tín hiệu và hình mờ của nguồn video bị nhòe, và đèn thật điều khiển dòng xe không nằm trong khung hình.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{3.0cm}|}
+\hline
+\textbf{Video} & \textbf{Nội dung} & \textbf{Dùng được cho} & \textbf{Không dùng được cho} \\
+\hline
+Đường phố đông xe (15 giây, 1080p) & Xe máy dày đặc, đèn tín hiệu ở xa, camera trôi tới khoảng 110 điểm ảnh & Phát hiện, theo vết, bù chuyển động, đọc biển số, luật đi ngược chiều & Vượt đèn đỏ: không xác định được đèn điều khiển làn nào và vạch dừng ở đâu \\
+\hline
+Bản tổng hợp vượt đèn đỏ (18 đoạn, 720p) & Một nút giao ở Mỹ, quay lại màn hình từ một video tổng hợp trên YouTube; không có xe máy; 24 trong 25 lần vượt vạch là khi đèn đỏ & Luật vượt đèn đỏ, đọc đèn tín hiệu & Đọc biển số: biển quá nhỏ và nhòe; không đại diện cho giao thông Việt Nam; quyền sử dụng chưa rõ \\
+\hline
+Cảnh đêm có đèn mô phỏng (27 giây, 1920×1012) & Camera chuyển động, biển số đọc được; đèn tín hiệu là hình vẽ chèn vào video, đèn thật không nằm trong khung hình & Chạy thử toàn bộ quy trình & Đánh giá độ chính xác của luật: đèn không phải thật \\
+\hline
+Hai video có nhãn chuẩn (VNTraffic tại Hà Nội, AICC22-Custom) & Camera cố định, có hộp bao và định danh của từng phương tiện qua các khung hình & Đánh giá phát hiện và theo vết & Vi phạm: đèn đỏ suốt video, không có vi phạm; nhãn bỏ sót một số phương tiện; nguồn gốc chưa rõ \\
+\hline
+Video tổng hợp và video nhìn từ trên cao & Nút giao vẽ bằng máy; xe ô tô nhìn từ trên xuống & Kiểm thử đọc khung hình, kiểm tra nhanh bộ phát hiện & Vi phạm: không có \\
+\hline
+\end{tabular}
+\caption{Các video thu thập được và phạm vi sử dụng}
+\label{tab:du-lieu}
+\end{table}
+
+Thiếu dữ liệu dẫn tới hai rủi ro. Rủi ro thứ nhất là không đánh giá được, và hệ thống chỉ được “chạy thử” trên vài video. Rủi ro thứ hai, khó thấy hơn, là đánh giá sai: khi người viết luật cũng là người chọn video và gán nhãn, rất dễ vô tình chỉnh luật cho khớp với chính dữ liệu đánh giá.
+
+\subsection{Giải pháp}
+
+Đồ án đánh giá từng thành phần trên nguồn dữ liệu phù hợp nhất với thành phần đó, thay vì tìm một video dùng cho tất cả. Phát hiện và theo vết được đánh giá trên hai video có nhãn chuẩn từ bên ngoài. Luật vượt đèn đỏ được đánh giá trên bản tổng hợp, chia thành 3 đoạn để phát triển và 15 đoạn để đánh giá; luật được viết xong và lưu vào kho mã trước khi các đoạn đánh giá được gán nhãn hay chạy thử, nhãn được lưu trước khi chạy luật trên chúng, và lịch sử của kho mã cho thấy đúng thứ tự đó; luật không thay đổi sau đó. Bộ đọc biển số được đánh giá trên video đường phố với các thiết lập cũng được lưu trước khi chạy. Mọi tỷ lệ được báo kèm khoảng tin cậy 95\% theo phương pháp Wilson, vì với vài chục mẫu, một con số đơn lẻ dễ gây hiểu nhầm.
+
+Những phần không có dữ liệu thật được kiểm tra bằng dữ liệu dựng có chủ đích. Video có đèn tín hiệu mô phỏng, nơi đèn chèn vào được quy ước coi như đèn thật, được dùng để chạy toàn bộ quy trình từ phát hiện tới đọc biển số; mọi bản ghi từ video này đều mang nguồn tín hiệu là ``mô phỏng'', và giao diện hiển thị cảnh báo tương ứng, để kết quả trên dữ liệu mô phỏng không bị nhầm với kết quả trên dữ liệu thật. Luật đi ngược chiều, vốn không có video vi phạm thật nào, được kiểm tra bằng 15 kịch bản dựng sẵn, bằng cách đảo ngược quỹ đạo thật để đo độ nhạy, bằng cách phát ngược video làm đối chứng dương, và bằng luồng quang học, một phương pháp độc lập với bộ phát hiện, để kiểm chứng rằng video thật không có xe đi ngược chiều.
+
+Cuối cùng, đồ án ghi rõ giới hạn của từng nhãn: các nhãn của luật vượt đèn đỏ và của biển số do trợ lý AI dùng trong quá trình phát triển gán và chưa được người duyệt lại; bản tổng hợp được chọn vì có vi phạm nên không đại diện cho giao thông thường ngày; và với biển số, những lần đọc đúng đều thuộc các phương tiện mà kết quả đọc đã được xem trước khi gán nhãn.
+
+\subsection{Kết quả}
+
+Mỗi thành phần đều có một phép đo với giới hạn được nêu rõ (mục 5.5). Cách làm này phát hiện được những sai lệch mà một lần chạy thử không cho thấy. Ví dụ, phép đo độ nhạy đầu tiên của luật đi ngược chiều đạt 5/5, vì các trường hợp thử được chọn bằng chính ngưỡng khoảng cách của luật; khi định nghĩa lại trường hợp thử độc lập với luật, cùng thiết lập đó chỉ bắt được 5/15. Phát hiện này dẫn tới việc kéo dài cửa sổ quan sát từ một lên hai giây, sau đó luật bắt được 10/15 quỹ đạo đảo ngược (11/15 khi đo lại trên máy chủ L40S, mục 5.5) mà không gắn cờ quỹ đạo thật nào.
+
+Đồ án cũng rút ra được yêu cầu cụ thể cho dữ liệu cần thu thập tiếp: camera đặt cố định; vạch dừng và đèn tín hiệu của cùng một làn nằm trong một khung hình; mỗi video chứa ít nhất một chu kỳ đèn đầy đủ; và biển số phải rõ nét, rộng ít nhất khoảng 35 đến 45 điểm ảnh. Toàn bộ quy trình đã chạy được từ đầu đến cuối, nhưng mới trên video có đèn mô phỏng; đây là giới hạn chính về dữ liệu của đồ án và được nêu lại ở Chương 6.
+
+\section{Xác định vượt đèn đỏ trên video thật}
+
+\subsection{Vấn đề}
+
+Mục 3.3 đã trình bày nguyên lý của luật vượt đèn đỏ. Khi áp dụng trên video thật, luật gặp ba trở ngại. Thứ nhất, camera không đứng yên: video đường phố trôi tới khoảng 110 điểm ảnh, nên vạch dừng khai báo một lần sẽ lệch khỏi vị trí thật. Thứ hai, đèn tín hiệu chỉ rộng khoảng 10 đến 20 điểm ảnh, sáng tối khác nhau giữa ngày và đêm, có đoạn video chỉ có hai màu đen trắng; bộ phát hiện cũng chỉ tìm được đèn với độ tin cậy thấp. Thứ ba, quỹ đạo của phương tiện thường đứt hoặc bắt đầu muộn đúng ở chỗ quan trọng nhất, vạch dừng, nơi xe che khuất nhau; bộ theo vết chỉ khởi tạo quỹ đạo từ một hộp phát hiện có độ tin cậy từ 0,6 trở lên, nên một xe mờ có thể đã qua vạch trước khi có quỹ đạo.
+
+\subsection{Giải pháp}
+
+Với camera chuyển động, đồ án ghép mỗi khung hình về một khung hình tham chiếu bằng điểm đặc trưng ORB và phép biến đổi đồng dạng (mục 3.3), với một cải tiến quyết định: các vùng có phương tiện được che đi trước khi tìm điểm đặc trưng, vì điểm đặc trưng trên xe di chuyển theo dòng xe chứ không theo camera. Vạch dừng và các vùng đường chỉ được khai báo một lần trên khung hình tham chiếu, còn vị trí của phương tiện được đổi về khung hình đó trước khi xét luật.
+
+Với đèn tín hiệu, đồ án không dùng bộ phát hiện mà đọc trực tiếp tại vị trí đã khai báo của từng đèn, bằng hai cách đọc chọn theo cảnh: ban ngày đếm điểm ảnh sáng của từng bóng đèn, ban đêm đếm quầng sáng quanh cả cụm đèn, với các ngưỡng màu đo trên dữ liệu phát triển. Trạng thái được làm mượt trên bảy khung hình. Nguyên tắc quan trọng nhất là khi không đọc được đèn, hoặc các đèn của cùng một nhóm mâu thuẫn nhau, lần vượt vạch được ghi là không đánh giá được chứ không bao giờ thành vi phạm.
+
+Các điều kiện của luật được hình thành từ những lỗi quan sát được trên ba đoạn phát triển: một xe dừng trên vạch bị gắn cờ nhầm, nên luật đòi hỏi xe phải đi hẳn qua vạch; một hộp bao bị cắt ở mép ảnh bị gắn cờ nhầm, nên các hộp chạm mép được coi là không đánh giá được; một xe bán tải bị bỏ sót vì bộ theo vết đổi định danh khi xe đang qua vạch, nên luật xét thêm thời điểm đuôi xe qua vạch; và tấm nền màu vàng của cụm đèn làm sai cách đọc ban ngày, nên ban ngày từng bóng đèn được đọc riêng. Luật được thiết kế để mỗi lần vượt vạch đều nhận một kết luận tường minh, theo cây quyết định ở Hình~\ref{fig:gp-luat-den-do}; nhờ vậy, mỗi trường hợp bị loại đều có lý do có thể kiểm tra, với công thức và thứ tự xét chi tiết ở Phụ lục A. Phiên bản 1 của luật được chốt trước khi đánh giá. Phiên bản 2 bổ sung hai cơ chế cho quỹ đạo đứt. Cơ chế thứ nhất nối hai quỹ đạo khi chúng rõ ràng là một phương tiện: cách nhau không quá 6 khung hình, điểm nối lệch không quá 0,1 lần chiều cao hộp bao và kích thước chênh không quá 1,25 lần. Cơ chế thứ hai ước lượng thời điểm vượt vạch của một xe bị che: kéo ngược 10 khung hình đầu của quỹ đạo về tới vạch, chỉ chấp nhận nếu điểm vượt không quá 30 khung hình trước đó và đèn giữ nguyên một trạng thái trong khoảng nửa giây trước thời điểm ước lượng. Đồ án đã cân nhắc và loại bỏ cách nối quỹ đạo tổng quát bằng đặc trưng ngoại hình: trên dữ liệu thử, khoảng cách màu sắc giữa hai đoạn của cùng một xe lên tới 0,87, trong khi hai xe khác nhau có thể chỉ cách nhau 0,29, nên việc nối nhầm có thể gán biển số của xe này cho xe khác.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth,height=0.72\textheight,keepaspectratio]{figures/gp_luat_den_do.png}
+\caption{Cây quyết định của luật vượt đèn đỏ cho một lần vượt vạch}
+\label{fig:gp-luat-den-do}
+\end{figure}
+
+Ngưỡng khởi tạo quỹ đạo gây ra một vấn đề riêng, thấy rõ trên một đoạn video ban đêm: một xe có độ tin cậy phát hiện cao nhất chỉ 0,55 nên không bao giờ có quỹ đạo, và một xe khác chỉ có quỹ đạo sau khi đã qua vạch. Đồ án đã thử hạ ngưỡng này từ 0,6 xuống 0,4 để giảm số xe không được theo vết. Trên video có nhãn chuẩn, số xe không bao giờ được theo vết giảm từ 9 xuống 2, nhưng số lần đổi định danh tăng từ 40 lên 112, và cả MOTA lẫn IDF1 đều giảm. Vì vậy ngưỡng mặc định được giữ nguyên, và vấn đề được ghi nhận cho giai đoạn sau.
+
+\subsection{Kết quả}
+
+Phép ghép khung hình hoạt động ổn định: việc che các vùng có phương tiện nâng tỷ lệ cặp điểm ghép đúng từ 10--16\% lên trung vị 84\%, và các điểm cố định vốn dịch chuyển trung vị 25--33 điểm ảnh trong video gốc chỉ còn lệch trung vị 0--1 điểm ảnh, tối đa khoảng 3 điểm ảnh, sau khi ghép. Bộ đọc đèn chưa đọc sai lần nào trong 523 lần được chấm, và trả lời được 225 trên 228 lần với đèn đi thẳng; giới hạn của nó là đèn rẽ trái ban ngày (chỉ trả lời 1 trên 62 lần vì đèn quá mờ) và đoạn video đen trắng, nơi bộ đọc từ chối trả lời đúng như thiết kế.
+
+Trên 15 đoạn đánh giá, luật phiên bản 1 đạt độ chính xác 13/13 (khoảng tin cậy 0,77--1,00) và độ phủ 13/14 (0,69--0,99). Trên cả 18 đoạn, độ phủ là 15/21 (0,71), thấp hơn vì luật từ chối xét đoạn video đen trắng. So với một luật đơn giản gắn cờ mọi lần vượt vạch khi đèn đỏ, vốn có độ chính xác 0,78 với 4 trường hợp sai, các điều kiện bổ sung loại được cả 4 trường hợp sai đó (2 xe dừng trên vạch, 2 quỹ đạo chạm mép ảnh) với cái giá là bỏ sót 1 vi phạm. Phân tích độ nhạy cho thấy thời điểm là yếu tố nhạy nhất: 5 trên 13 trường hợp đúng vượt vạch trong vòng 0,7 giây sau khi đèn chuyển, nên đọc đèn chậm 0,5 giây sẽ làm mất 2 trường hợp. Vi phạm duy nhất bị bỏ sót là một xe mà bộ theo vết đổi định danh ngay sau vạch, nên luật kết luận là không đánh giá được vì quỹ đạo kết thúc. Phiên bản 2 nối lại hai đoạn quỹ đạo và tìm lại được vi phạm này, đạt 14/14 mà không thêm trường hợp sai; tuy nhiên vi phạm đó đã được biết trước khi viết phiên bản 2, nên kết quả này không được coi là một phép đánh giá công bằng, và các con số chính thức của đồ án là của phiên bản 1.
+
+\section{Đọc biển số với độ không chắc chắn tường minh}
+
+\subsection{Vấn đề}
+
+Biển số là cầu nối giữa một trường hợp vi phạm và một người cụ thể, nên một biển số đọc sai còn nguy hiểm hơn không đọc được: nó dẫn tới việc gửi thông báo cho người không vi phạm. Trên dữ liệu phát triển, độ tin cậy của một khung hình không đủ để tin: trong các lần đọc có mọi ký tự đạt độ tin cậy từ 0,99 trở lên, chỉ 33 trên 39 lần (85\%) là đúng, nghĩa là mô hình có thể rất tự tin vào một chuỗi sai. Thêm vào đó, biển số trong video giao thông thường nhỏ, nhòe do chuyển động và bị lóa đèn vào ban đêm. Một khó khăn kỹ thuật khác xuất hiện khi tích hợp: một bài kiểm tra tự động cho thấy quỹ đạo không còn trùng với kết quả đã đánh giá. Khi chạy mô hình biển số bằng ONNX Runtime trên GPU trong cùng tiến trình với PyTorch, kết quả phát hiện chỉ còn trùng ở 0 trên 900 khung hình và quỹ đạo trùng 121 trên 136; các hộp phát hiện chỉ lệch khoảng 0,01 điểm ảnh nhưng đủ làm đổi 15 quỹ đạo. Chạy mô hình biển số trên CPU thì kết quả trùng hoàn toàn nhưng chỉ đọc được khoảng 3 biển số mỗi giây.
+
+\subsection{Giải pháp}
+
+Đồ án đọc biển số trên nhiều khung hình rồi biểu quyết, theo quy trình ở Hình~\ref{fig:gp-bieu-quyet}. Các ngưỡng được đặt khắt khe theo nguyên tắc “đọc sai còn tệ hơn không đọc”: lần đọc chỉ được dùng khi ký tự kém chắc chắn nhất đạt từ 0,95; kết quả chỉ được coi là đọc được khi chuỗi nhiều phiếu nhất có ít nhất hai phiếu và chiếm ít nhất 67\% số lần đọc dùng được, nên 2 trên 3 khung hình thống nhất là chưa đủ, còn 3 trên 4 là đủ. Số khung hình được giới hạn ở 12 vì nhiều khung hình hơn không phải lúc nào cũng tốt hơn: một lỗi nhận dạng lặp lại đều đặn cũng gom được nhiều phiếu hơn, và quỹ đạo càng dài càng dễ nhảy sang xe khác; trên dữ liệu phát triển, 12 khung hình cho 0 lần đọc sai, còn 48 khung hình cho 5 lần, trong đó 2 lần do quỹ đạo nhảy sang xe khác.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth,height=0.72\textheight,keepaspectratio]{figures/gp_bieu_quyet.png}
+\caption{Quy trình đọc biển số trên nhiều khung hình và biểu quyết}
+\label{fig:gp-bieu-quyet}
+\end{figure}
+
+Kết quả cuối cùng luôn mang một trong bốn trạng thái, và mỗi trạng thái được xử lý khác nhau ở các bước sau. Ở hệ thống kiểm duyệt, chỉ kết quả ở trạng thái đọc được mới được điền sẵn vào ô biển số; kết quả chưa chắc chắn chỉ hiển thị như một gợi ý; và biển số dùng để tra cứu chủ phương tiện luôn là biển số do người có thẩm quyền xác nhận, kèm nguồn gốc là máy đọc hay người nhập. Về kỹ thuật, hai mô hình biển số được chạy bằng ONNX Runtime trên GPU trong một tiến trình riêng, nạp một lần khi dịch vụ khởi động và trao đổi với tiến trình chính qua đầu vào và đầu ra chuẩn, có giới hạn thời gian cho mỗi lần gọi; chỉ tiến trình này nạp ONNX Runtime. Nguyên nhân gốc của sự can thiệp giữa hai thư viện chưa được xác định, nhưng cách cô lập này loại bỏ hoàn toàn ảnh hưởng: kết quả phát hiện trùng 900 trên 900 khung hình và quỹ đạo trùng 136 trên 136, dù mô hình biển số chạy trước, sau hay đồng thời với bộ phát hiện, với tốc độ khoảng 11 biển số mỗi giây.
+
+\subsection{Kết quả}
+
+Trên video đánh giá, với thiết lập đã chốt trước khi chạy, bộ đọc đạt 6/6 lần đọc được là đúng (khoảng tin cậy 0,61--1,00) và không lần nào sai; nó cũng không gán chuỗi nào cho 35 phương tiện mà mắt người không đọc được biển. Đổi lại, nó chỉ đọc được 6 trên 14 biển số mà người đọc được (0,43), và 3 trường hợp khác dừng ở mức chưa chắc chắn với chuỗi đúng. Trên dữ liệu phát triển có 5 gợi ý chưa chắc chắn bị sai, điều này xác nhận rằng trạng thái chưa chắc chắn chỉ nên là gợi ý, đúng như cách giao diện thể hiện. Trên video có đèn mô phỏng, cả hai xe bị gắn cờ đều được đọc biển với 9/9 và 7/7 khung hình thống nhất, khớp với biển số đọc bằng mắt.
+
+Trên 17 đoạn vi phạm thật, không biển số nào đọc được: biển lớn nhất chỉ 40×24 điểm ảnh và bị nhòe hoặc lóa đèn. Mỗi trường hợp ghi rõ điều này thay vì đưa ra một chuỗi đoán, đúng hành vi mong muốn, nhưng cũng cho thấy các video này không thể gắn vi phạm với biển số. Thí nghiệm thu nhỏ ảnh biển số cho thấy độ nhòe ảnh hưởng nhiều hơn kích thước: biển số ban đêm rộng 45--60 điểm ảnh chỉ đọc đúng 6\%, trong khi biển rõ nét thu nhỏ còn 45 điểm ảnh vẫn đọc đúng 14/14, còn 35 điểm ảnh đúng 13/14 và còn 25 điểm ảnh đúng 7/14. Đây là căn cứ cho yêu cầu về dữ liệu nêu ở mục 5.1.
+
+\section{Quy trình kiểm duyệt bảo đảm con người quyết định}
+
+\subsection{Vấn đề}
+
+Một hệ thống phát hiện vi phạm tự động chỉ được chấp nhận khi không có trường hợp nào trở thành quyết định xử phạt mà không qua người có thẩm quyền. Yêu cầu này kéo theo nhiều vấn đề cụ thể: hai người cùng thao tác trên một trường hợp không được tạo ra hai kết quả; số quyết định phải duy nhất và bắt đầu lại mỗi năm; quyết định phải giữ nguyên nội dung tại thời điểm ban hành dù dữ liệu thay đổi sau đó; cán bộ không có thẩm quyền không được xem thông tin chủ phương tiện và quyết định, kể cả khi gọi API trực tiếp; và bằng chứng phải được giữ lại trong khi dịch vụ phát hiện xóa thư mục công việc sau bảy ngày.
+
+\subsection{Giải pháp}
+
+Ranh giới giữa máy và người được đặt ngay trong kiến trúc (mục 4.1.1): dịch vụ phát hiện chỉ tạo ra trường hợp chờ duyệt, mọi thao tác kiểm duyệt nằm ở hệ thống kiểm duyệt. Mỗi thao tác là một câu lệnh cập nhật có điều kiện trên trạng thái hiện tại, nên thao tác đến sau trên cùng một trường hợp nhận mã 409 thay vì ghi đè. Quyết định được cấp số trong một giao dịch có khóa tư vấn theo năm; khóa duy nhất của số quyết định là cặp năm và số thứ tự. Thiết kế ban đầu đặt ràng buộc duy nhất trên chuỗi số quyết định; lỗi này được phát hiện khi xây dựng chức năng: số 1/QĐ-XPHC lặp lại mỗi năm, nên quyết định đầu tiên của năm mới sẽ không lưu được. Ràng buộc được chuyển sang cặp năm và số thứ tự, và thiết kế cơ sở dữ liệu được sửa theo. Mỗi quyết định lưu bản sao thông tin người ban hành, chủ phương tiện, phương tiện, hành vi và căn cứ pháp lý thay vì tham chiếu tới dữ liệu đang thay đổi.
+
+Quyền của từng vai trò được kiểm tra ở API bằng các hàm phụ thuộc dùng chung, và một bài kiểm thử gọi mọi đường dẫn với ba trường hợp người gọi. Cách kiểm tra này vẫn chưa đủ: khi chạy thử trên trình duyệt với dữ liệu thật, đồ án phát hiện lịch sử thao tác của một trường hợp vẫn trả về số quyết định và số tiền cho cán bộ. Lỗi được sửa bằng cách ẩn dữ liệu của sự kiện ban hành quyết định với cán bộ, và một bài kiểm thử được thêm để giữ lại hành vi này. Về bằng chứng, worker chép đoạn video, ba ảnh và ảnh biển số của mỗi trường hợp vào kho tệp của hệ thống kiểm duyệt ngay khi nhập; khi một trường hợp bị bác bỏ, bằng chứng bị xóa vì phương tiện không vi phạm, còn bản ghi, lý do và lịch sử thao tác được giữ lại để giải trình.
+
+\subsection{Kết quả}
+
+Các yêu cầu trên được bảo vệ bằng kiểm thử tự động (mục 4.4): người có thẩm quyền thứ hai thao tác trên cùng trường hợp nhận mã 409; số quyết định bắt đầu lại từ 1 lúc 0 giờ 30 ngày 1 tháng 1 theo giờ Việt Nam; quyết định giữ nguyên tên chủ phương tiện sau khi sổ đăng ký thay đổi; và cán bộ không thấy số quyết định hay số tiền. Trong các lần chạy thử trên dữ liệu thật, bốn quyết định đã được ban hành, và không có trường hợp nào được ra quyết định khi chưa có biển số do người xác nhận và chưa tìm thấy chủ phương tiện.
+
+\section{Đánh giá định lượng từng thành phần}
+
+\subsection{Vấn đề}
+
+Một buổi chạy thử cho thấy hệ thống hoạt động, nhưng không cho biết nó hoạt động tốt đến đâu, sai ở đâu và nên cải thiện phần nào trước. Với một hệ thống gồm nhiều mô hình nối tiếp, lỗi của khâu trước lan sang khâu sau, nên cần đo riêng từng khâu, trên dữ liệu có nhãn, kèm mức độ không chắc chắn của chính phép đo.
+
+\subsection{Giải pháp}
+
+Đồ án đo từng thành phần trên nguồn dữ liệu phù hợp với nó (mục 5.1). Phát hiện và theo vết được đo bằng các chỉ số chuẩn của bài toán theo vết nhiều đối tượng (mục 3.2) trên hai video có nhãn chuẩn; vì nhãn bỏ sót một số phương tiện thật, độ chính xác và MOTA được báo cáo là cận dưới. Luật và bộ đọc biển số được đo trên các nhãn đã nêu, với khoảng tin cậy 95\%. Các lỗi được xem lại bằng mắt và xếp loại theo mức độ nghiêm trọng, và thời gian của từng khâu được đo để tìm nút thắt.
+
+\subsection{Kết quả}
+
+Bảng~\ref{tab:danh-gia} tổng hợp kết quả đo trên máy chủ GPU NVIDIA L40S. Ở khâu phát hiện, độ phủ đạt 0,937 và 0,918 trên hai video; ở khâu theo vết, IDF1 đạt 0,758 và 0,701. Về tốc độ, phát hiện và theo vết chỉ mất 21,7 mili giây mỗi khung hình, trong đó riêng phát hiện mất 16 mili giây; nút thắt nằm ở phần việc trên CPU, đặc biệt là ước lượng chuyển động camera, chiếm 171 trong 189 mili giây mỗi khung hình với camera chuyển động. Một phát hiện về hiệu năng: việc nạp thư viện Ultralytics làm OpenCV chỉ còn dùng một luồng xử lý thay vì 34; đặt lại số luồng đưa thời gian ước lượng chuyển động từ 350 xuống 81 mili giây mỗi khung hình với kết quả không đổi. Tốc độ cũng phụ thuộc mạnh vào CPU: cùng đường ống đạt 0,68 lần thời gian thực trên máy thuê có GPU RTX 4090 và nhiều lõi CPU, nhưng chỉ 0,44 lần trên máy chủ L40S có 4 lõi. Đường ống thực nghiệm đạt 0,44 lần thời gian thực với camera cố định vì còn ghi toàn bộ video chú thích; dịch vụ phát hiện bỏ bước này và dùng chung một lượt phát hiện cho mọi luật, nên đạt khoảng 0,7 lần thời gian thực (mục 4.5).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{2.0cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Chỉ số} & \textbf{Kết quả (khoảng tin cậy 95\%)} & \textbf{Nhãn} \\
+\hline
+Phát hiện (YOLO26m, ảnh 1280) & Độ phủ ở IoU 0,5 & 0,937 (VNTraffic); 0,918 (AICC22) & Bên ngoài \\
+\hline
+ & Độ chính xác (cận dưới) & $\geq$ 0,723; $\geq$ 0,427 & Bên ngoài, thiếu \\
+\hline
+Theo vết (OC-SORT kết hợp BYTE) & MOTA / IDF1 & 0,644 / 0,758; 0,268 / 0,701 & Bên ngoài, thiếu \\
+\hline
+ & Số lần đổi định danh & 40 cho 85 xe; 1 cho 21 xe & \\
+\hline
+Luật vượt đèn đỏ, phiên bản 1, 15 đoạn & Độ chính xác / độ phủ & 13/13 (0,77--1,00) / 13/14 (0,69--0,99) & Trợ lý AI, chưa duyệt \\
+\hline
+Luật đi ngược chiều & Quỹ đạo thật bị gắn cờ / quỹ đạo đảo ngược bắt được & 0 trên 136 / 11/15 (0,48--0,89) & Dựng sẵn \\
+\hline
+Đọc biển số, video đường phố & Đọc được mà đúng / biển đọc được bằng mắt mà máy đọc được & 6/6 (0,61--1,00) / 6/14 (0,21--0,67) & Trợ lý AI, chưa duyệt \\
+\hline
+Đọc biển số, 17 đoạn vi phạm thật & Số biển đọc được & 0 trên 17 & \\
+\hline
+Tốc độ & Phát hiện và theo vết / toàn đường ống & 21,7 ms mỗi khung / 0,44 lần thời gian thực (camera cố định) & \\
+\hline
+\end{tabular}
+\caption{Kết quả đánh giá định lượng các thành phần}
+\label{tab:danh-gia}
+\end{table}
+
+Phân tích lỗi xếp được các nguyên nhân theo mức độ nghiêm trọng: (i) không đọc được biển số trên video vi phạm thật; (ii) bỏ sót xe máy trong nhóm dày đặc, chiếm 8 trên 12 lỗi bỏ sót được xem lại, nhất là các xe nhỏ hơn 32 điểm ảnh; (iii) quỹ đạo khởi tạo muộn hoặc không khởi tạo, với 9 trên 82 xe không bao giờ được theo vết; (iv) quỹ đạo bị đứt, chính là nguyên nhân của vi phạm duy nhất mà luật phiên bản 1 bỏ sót; và (v) không đọc được đèn trên video đen trắng ban đêm. Kết quả còn thay đổi rất nhỏ theo phần cứng: khi chuyển từ GPU RTX 4090 sang L40S, các hộp phát hiện lệch khoảng 0,1 điểm ảnh, đủ làm đổi kết luận của 1 trong 136 quỹ đạo, nên mọi số liệu đều ghi rõ máy đã đo. Thứ tự này là cơ sở cho hướng phát triển ở Chương 6.
+
+\section{Kiến trúc thay thế được và kết quả tái lập được}
+
+\subsection{Vấn đề}
+
+Mã trong các notebook phù hợp để thử nghiệm nhưng khó bảo trì và khó tích hợp vào một dịch vụ. Khi viết lại thành dịch vụ, có hai rủi ro: kết quả của mã mới lệch khỏi kết quả đã đánh giá mà không ai biết, và việc thay một mô hình sau này, ví dụ bằng một mô hình được tinh chỉnh, đòi hỏi sửa nhiều nơi. Ngoài ra, buổi trình diễn phụ thuộc vào một máy chủ GPU dùng chung và một kết nối VPN không ổn định, còn giao diện và phía máy chủ phải được xây dựng song song để kịp thời hạn.
+
+\subsection{Giải pháp}
+
+Mã của dịch vụ được viết lại trong một gói mới theo kiến trúc ở mục 4.1, với các thành phần thay thế được qua tệp cấu hình, trong khi gói của giai đoạn thực nghiệm được giữ nguyên làm đối chứng. Mỗi bước viết lại có kiểm thử đối chiếu: trên cùng video và cùng thiết lập, mã mới phải cho kết quả trùng khớp với notebook, từ trạng thái của từng quỹ đạo tới phiếu bầu của từng biển số. Mỗi bản ghi lưu kèm các thiết lập đã sinh ra nó, phiên bản cấu hình và phiên bản mô hình, để bất kỳ quyết định nào cũng truy ngược được về mã và cấu hình đã phát hiện ra trường hợp đó.
+
+Vì mã nguồn được công bố công khai, đồ án áp dụng thêm các biện pháp giữ dữ liệu nhạy cảm ở lại máy cục bộ: hình ảnh trong các notebook được tự động loại khỏi phiên bản đưa lên kho mã, biển số in ra trong kết quả được che, nhãn chứa biển số thật nằm trong thư mục không đưa lên kho mã, và trước lần công bố hệ thống kiểm duyệt, 54 commit đã được viết lại để loại mật khẩu cơ sở dữ liệu kiểm thử và khóa thiết bị khỏi lịch sử.
+
+Để buổi trình diễn không phụ thuộc vào GPU, hệ thống kiểm duyệt có thêm một cài đặt của \texttt{DetectionClient} phát lại kết quả đã ghi của dịch vụ phát hiện, nhận diện video qua mã băm SHA-256 và phát lại cả tiến độ xử lý. Để xây dựng song song, hợp đồng API được viết đầy đủ trước khi viết mã; giao diện được xây dựng trên một cài đặt giả của \texttt{ReviewApi} tuân theo hợp đồng, rồi chuyển sang API thật từng trang một khi các đường dẫn tương ứng hoàn thành, còn kiểm thử hợp đồng bảo đảm hai bên không lệch nhau.
+
+\subsection{Kết quả}
+
+Gói thực nghiệm được giữ với 469 ca kiểm thử, và gói của dịch vụ có 383 ca, trong đó có các ca đối chiếu với notebook trên mọi đoạn video đánh giá của luật vượt đèn đỏ, với cả hai phiên bản luật và cả camera cố định lẫn chuyển động. Việc thay bộ theo vết chỉ là đổi một từ trong tệp cấu hình, và ba bộ theo vết của Chương 3 đều chạy được qua cùng một giao diện. Máy chủ GPU được dùng chung với người khác, nên dịch vụ phát hiện báo trạng thái suy giảm qua bước kiểm tra sức khỏe khi GPU bị chiếm hết bộ nhớ, thay vì âm thầm chạy chậm. Hệ thống kiểm duyệt có thể chạy toàn bộ quy trình bằng kết quả đã ghi trên một máy không có GPU, và giao diện đã kết nối với API thật cho mọi trang trước buổi chạy thử đầu cuối ở mục 4.3.3.
+
+Chương này đã trình bày sáu giải pháp chính của đồ án. Thiếu dữ liệu được bù bằng cách đánh giá từng thành phần trên nguồn phù hợp và nêu rõ giới hạn của từng nhãn. Luật vượt đèn đỏ chịu được camera trôi và quỹ đạo đứt, đạt 13/13 và 13/14 trên dữ liệu đánh giá. Bộ đọc biển số không đưa ra kết quả chắc chắn nào sai nhưng chưa đọc được biển số trên video vi phạm thật. Quy trình kiểm duyệt bảo đảm mọi quyết định đều qua người có thẩm quyền. Mọi thành phần đều có số đo kèm giới hạn, và kiến trúc cho phép thay thành phần mà vẫn tái lập được kết quả. Chương 6 tổng kết đồ án và trình bày hướng phát triển dựa trên các hạn chế đã nêu.
+
+\end{document}

@@ -1,0 +1,55 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  subgraph L1["Tầng giao tiếp"]
+    api["service.api<br/>(REST)"]
+    cli["cli<br/>(dòng lệnh)"]
+  end
+  subgraph L2["Tầng dịch vụ"]
+    core["service.core"]
+    worker["service.worker"]
+    jobs["service.jobs"]
+    intake["service.intake"]
+    storage["service.storage"]
+  end
+  subgraph L3["Tầng xử lý"]
+    runner["service.runner"]
+    check["check<br/>(một lượt qua video)"]
+    review["review<br/>(bằng chứng, bản ghi)"]
+  end
+  subgraph L4["Tầng thành phần"]
+    detection["detection"]
+    tracking["tracking"]
+    motion["motion"]
+    signals["signals"]
+    rules["rules"]
+    plates["plates"]
+    evidence["evidence"]
+    records["records"]
+  end
+  subgraph L5["Tầng nền tảng"]
+    factory["factory"]
+    registry["registry"]
+    config["config"]
+    domain["domain, geometry,<br/>camera, video"]
+  end
+  api -.-> core
+  cli -.-> core
+  worker -.-> core
+  core -.-> jobs
+  core -.-> intake
+  core -.-> storage
+  core -.-> runner
+  runner -.-> check
+  runner -.-> review
+  runner -.-> factory
+  check -.-> detection
+  check -.-> tracking
+  check -.-> motion
+  check -.-> rules
+  rules -.-> signals
+  review -.-> plates
+  review -.-> evidence
+  review -.-> records
+  factory -.-> registry
+  factory -.-> config
+  L4 -.-> domain

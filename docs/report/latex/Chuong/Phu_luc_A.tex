@@ -1,0 +1,422 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\setlength{\emergencystretch}{3em} % tránh dòng tràn lề do tên thông số dài
+
+% Ảnh của phụ lục được dựng từ các tệp figures/pl_*.mmd. Khi chưa có tệp PNG, một khung giữ chỗ được in thay.
+\providecommand{\hinhmmd}[2]{\IfFileExists{figures/#2.png}{\includegraphics[width=#1,height=0.72\textheight,keepaspectratio]{figures/#2.png}}{\fbox{\parbox{0.8\textwidth}{\centering\vspace{2em}Dựng ảnh từ tệp \texttt{figures/\detokenize{#2}.mmd}\vspace{2em}}}}}
+
+Phụ lục này trình bày chi tiết logic của các thuật toán xác định vi phạm đã giới thiệu ở mục 3.3 và mục 5.2, cùng những thông số mà mỗi thuật toán đọc từ cấu hình của camera. Phụ lục giả định camera đặt cố định tại một vị trí, như các camera phạt nguội thông thường. Với camera cố định, mọi tọa độ trong cấu hình là tọa độ điểm ảnh của chính khung hình, với gốc ở góc trên bên trái, trục $x$ hướng sang phải và trục $y$ hướng xuống. Mục~\ref{pl:cau-hinh} nêu một camera cần được khai báo những gì, mục~\ref{pl:doc-den} trình bày cách đọc trạng thái đèn tín hiệu, còn mục~\ref{pl:den-do} và mục~\ref{pl:nguoc-chieu} trình bày luật vượt đèn đỏ và luật đi ngược chiều. Các giá trị mặc định nêu trong phụ lục lấy từ tệp tham số chung \ts{configs/tvd/rules.yaml}, với phiên bản 2 của luật vượt đèn đỏ và phiên bản 1 của luật đi ngược chiều.
+
+\section{Cấu hình của một camera}
+\label{pl:cau-hinh}
+
+\subsection{Hai nơi khai báo camera}
+
+Mỗi camera được khai báo ở hai nơi, liên kết với nhau bằng mã camera. Tệp cấu hình camera của dịch vụ phát hiện, đặt trong thư mục \ts{configs/cameras/}, mô tả hình học của cảnh cho từng luật áp dụng với camera; chỉ những luật có mặt trong tệp này mới được chạy với video của camera. Tham số chung của các luật nằm trong \ts{configs/tvd/rules.yaml}, và tệp camera có thể ghi đè một số tham số cho riêng camera đó trong mục \ts{settings} của từng luật. Danh sách camera của hệ thống kiểm duyệt, \ts{review/config/cameras.yaml}, gán cho mỗi mã camera một tên hiển thị và một địa điểm; địa điểm này được in lên quyết định xử phạt. Danh sách được nạp vào cơ sở dữ liệu bằng lệnh \ts{load-cameras}, và một camera không còn trong danh sách bị đánh dấu ngừng hoạt động, nên video của nó bị từ chối.
+
+Dịch vụ phát hiện kiểm tra mọi tệp camera khi khởi động và từ chối khởi động nếu một tệp có lỗi, kèm tên tệp và tên thông số sai, vì một lỗi chỉ lộ ra khi video của camera đó gửi đến, có thể vào ban đêm, thì không ai sửa kịp. Vì vậy, sau khi thêm hoặc sửa một tệp camera, cần khởi động lại dịch vụ. Mỗi kết quả phát hiện ghi lại phiên bản của tệp camera, tính bằng mã băm SHA-256 của nội dung tệp, nên mọi thay đổi cấu hình đều truy vết được. Hình~\ref{fig:pl-cau-hinh} tóm tắt cấu trúc cấu hình và thuật toán dùng từng nhóm thông số, còn Bảng~\ref{tab:pl-thong-so} liệt kê từng thông số cùng giá trị ví dụ.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{\textwidth}{pl_cau_hinh_camera}
+\caption{Cấu hình một camera và thuật toán dùng từng nhóm thông số}
+\label{fig:pl-cau-hinh}
+\end{figure}
+
+\begingroup\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}p{4.95cm}|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{2.7cm}|}
+\caption{Các thông số cấu hình của một camera}
+\label{tab:pl-thong-so}\\
+\hline
+\textbf{Thông số} & \textbf{Ý nghĩa} & \textbf{Dùng ở} & \textbf{Ví dụ} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Thông số} & \textbf{Ý nghĩa} & \textbf{Dùng ở} & \textbf{Ví dụ} \\
+\hline
+\endhead
+\hline
+\endfoot
+\multicolumn{4}{|l|}{\textit{Tệp camera của dịch vụ phát hiện, phần chung}} \\
+\hline
+\ts{camera_id} & Mã camera, trùng với mã trong danh sách camera của hệ thống kiểm duyệt & Mọi bước & rlr\_occasions-C \\
+\hline
+\ts{frame_size} & Kích thước khung hình (rộng, cao); video có kích thước khác bị từ chối khi tiếp nhận & Mục~\ref{pl:cau-hinh}, \ref{pl:den-do}, \ref{pl:nguoc-chieu} & [1280, 720] \\
+\hline
+\ts{motion} & Kiểu chuyển động của camera; bỏ trống nghĩa là camera cố định & Mục~\ref{pl:cau-hinh} & Bỏ trống \\
+\hline
+\multicolumn{4}{|l|}{\textit{Luật vượt đèn đỏ, mục \ts{red_light.scene}}} \\
+\hline
+\ts{stop_line} & Vạch dừng, là đường gấp khúc qua các điểm $(x, y)$ có $x$ tăng dần & Mục~\ref{pl:den-do} & 6 điểm, từ (190, 490) đến (1280, 532) \\
+\hline
+\ts{lane_dividers} & Hoành độ các vạch chia làn tại vạch dừng, tăng dần; bên trái vạch đầu là làn rẽ trái, từ vạch cuối sang phải là làn rẽ phải & Mục~\ref{pl:den-do} & 420, 664, 936, 1180 \\
+\hline
+\ts{lane_direction_deg} & Hướng xe chạy của làn trong ảnh, tính bằng độ, với trục $y$ hướng xuống & Mục~\ref{pl:den-do} & $-24$ \\
+\hline
+\ts{traffic_direction} & Xe chạy ra xa camera (\ts{away_from_camera}) hay về phía camera (\ts{toward_camera}) & Mục~\ref{pl:den-do} & Ra xa camera \\
+\hline
+\ts{evaluable_x_max} & Hoành độ lớn nhất của đoạn vạch còn đánh giá được, ví dụ khi phần bên phải bị cột che; bỏ trống là cả chiều rộng ảnh & Mục~\ref{pl:den-do} & 1280 \\
+\hline
+\ts{signal_source} & Nguồn của đèn tín hiệu: camera (mặc định) hay mô phỏng; chỉ được ghi vào bằng chứng và in lên video đầu ra & Mục~\ref{pl:den-do} & Camera \\
+\hline
+\ts{signals.reader}, \ts{signals.options} & Cách đọc đèn (\ts{lamps} hoặc \ts{glow}) và tham số chung cho mọi cụm đèn, ví dụ \ts{half} & Mục~\ref{pl:doc-den} & glow \\
+\hline
+\ts{signals.through}, \ts{signals.left} & Các cụm đèn của nhóm đi thẳng và nhóm rẽ trái: với \ts{lamps} là tâm của ba bóng đỏ, vàng, xanh; với \ts{glow} là khung bao $[x_1, y_1, x_2, y_2]$ quanh cụm đèn & Mục~\ref{pl:doc-den}, \ref{pl:den-do} & Đi thẳng: 2 khung; rẽ trái: 1 khung \\
+\hline
+\multicolumn{4}{|l|}{\textit{Luật đi ngược chiều, mục \ts{wrong_way.scene}}} \\
+\hline
+\ts{vanishing_point} & Điểm tụ của các làn đường trong ảnh & Mục~\ref{pl:nguoc-chieu} & (930,2; 113,9), camera video-test \\
+\hline
+\ts{regions} & Các vùng đường, mỗi vùng có mã \ts{id}, đa giác \ts{polygon}, hướng được phép \ts{allowed_direction} và sai số góc \ts{tolerance_deg} & Mục~\ref{pl:nguoc-chieu} & 2 vùng, sai số 60°, camera video-test \\
+\hline
+\multicolumn{4}{|l|}{\textit{Ghi đè tham số chung}} \\
+\hline
+\ts{red_light.settings}, \ts{wrong_way.settings} & Giá trị thay cho tham số chung trong \ts{rules.yaml}, chỉ áp dụng cho camera này & Mục~\ref{pl:den-do}, \ref{pl:nguoc-chieu} & Đặt \ts{entry_offset} bằng 0 cho camera nhìn về phía xe đến \\
+\hline
+\multicolumn{4}{|l|}{\textit{Danh sách camera của hệ thống kiểm duyệt}} \\
+\hline
+\ts{camera_id}, \ts{name} & Mã camera và tên hiển thị trên giao diện & Kiểm duyệt & Camera C – Ngã tư Hoà Bình \\
+\hline
+\ts{location} & Địa điểm đặt camera, in lên quyết định xử phạt & Kiểm duyệt & Ngã tư Hoà Bình – Lê Lợi (hư cấu) \\
+\hline
+\ts{active} & Đặt tự động khi nạp danh sách; camera ngừng hoạt động không nhận video & Kiểm duyệt & Có \\
+\hline
+\end{longtable}
+\endgroup
+
+\subsection{Thiết lập một camera cố định}
+
+Việc thiết lập một camera cố định gồm tám bước, đều làm trên một khung hình chụp từ chính camera đó. (i) Lấy một khung hình ở đúng độ phân giải của camera và ghi kích thước vào \ts{frame_size}; vì camera cố định, khung hình nào cũng dùng được, nên chọn khung hình thấy rõ vạch dừng và có đèn đang sáng. (ii) Vẽ vạch dừng bằng các điểm dọc theo mép vạch, từ trái sang phải; vạch thẳng chỉ cần hai điểm, còn vạch bị biến dạng do ống kính hoặc do mặt đường cần thêm điểm. (iii) Ghi hoành độ của các vạch chia làn tại chỗ chúng gặp vạch dừng; nếu nút giao không có làn rẽ trái hoặc làn rẽ phải riêng, vạch chia làn đầu hoặc cuối được đặt ra ngoài phạm vi của vạch dừng. Đo hướng xe chạy dọc theo các làn đi thẳng thành góc \ts{lane_direction_deg}, và ghi chiều xe chạy so với camera; với camera nhìn về phía xe đến, đặt \ts{entry_offset} bằng 0 trong mục \ts{settings}, vì khi đó cạnh đáy của hộp bao đã là đầu xe. (iv) Khai báo đèn tín hiệu: chọn cách đọc \ts{lamps} khi camera quay ban ngày và từng bóng đèn đủ lớn, rồi ghi tâm của ba bóng đèn và chọn \ts{half} sao cho ô vuông đọc màu nằm gọn trong bóng; chọn \ts{glow} khi camera quay ban đêm, rồi ghi khung bao quanh quầng sáng của cả cụm đèn. Mỗi cụm đèn được xếp vào nhóm đi thẳng hoặc nhóm rẽ trái theo làn mà nó điều khiển. (v) Nếu một phần vạch dừng bị che, ghi \ts{evaluable_x_max}.
+
+(vi) Với luật đi ngược chiều, xác định điểm tụ bằng giao điểm của hai mép đường kéo dài, rồi vẽ một đa giác cho từng phần đường có một chiều đi được phép, kèm chiều đó và sai số góc. (vii) Thêm camera vào danh sách camera của hệ thống kiểm duyệt với cùng mã, kèm tên và địa điểm, nạp lại danh sách, và khởi động lại dịch vụ phát hiện để dịch vụ đọc tệp camera mới. (viii) Chạy thử một video của camera và xem video đầu ra, trong đó vạch dừng được vẽ lên từng khung hình cùng trạng thái đèn mà hệ thống đọc được, để chỉnh lại các thông số bị lệch. Hình~\ref{fig:pl-vi-du} là tệp cấu hình của camera \ts{rlr_occasions-C}, một camera cố định quay ban đêm tại một ngã tư.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.95\textwidth}
+\small
+\begin{verbatim}
+camera_id: rlr_occasions-C
+frame_size: [1280, 720]
+rules:
+  red_light:
+    scene:
+      stop_line: [[190, 490], [420, 492], [664, 500],
+                  [936, 508], [1180, 522], [1280, 532]]
+      lane_dividers: [420, 664, 936, 1180]
+      lane_direction_deg: -24.0
+      traffic_direction: away_from_camera
+      evaluable_x_max: 1280
+      signals:
+        reader: glow
+        through:
+          - {roi: [835, 80, 878, 150]}
+          - {roi: [985, 100, 1026, 170]}
+        left:
+          - {roi: [650, 62, 685, 128]}
+\end{verbatim}
+\end{minipage}
+\caption{Tệp cấu hình của camera cố định \texttt{rlr\_occasions-C}}
+\label{fig:pl-vi-du}
+\end{figure}
+
+Trong tệp này, vạch dừng gồm sáu điểm vì vạch nghiêng xuống dần về phía bên phải ảnh và không hoàn toàn thẳng. Bốn vạch chia làn tạo ra năm làn: một làn rẽ trái bên trái hoành độ 420, ba làn đi thẳng và một làn rẽ phải từ hoành độ 1180. Hướng xe chạy là $-24^\circ$, tức là xe đi lên và hơi sang phải trong ảnh, ra xa camera. Vì ảnh ban đêm chỉ còn quầng sáng của đèn, đèn được đọc bằng cách \ts{glow}, với hai cụm đèn cho nhóm đi thẳng và một cụm cho nhóm rẽ trái. Tệp không khai báo \ts{motion} nên camera được coi là cố định, và không khai báo luật đi ngược chiều nên luật này không chạy với video của camera. Trong hệ thống kiểm duyệt, camera có tên “Camera C – Ngã tư Hoà Bình” cùng một địa điểm hư cấu.
+
+\subsection{Thông số trong một lượt xử lý video}
+
+Hình~\ref{fig:pl-luot-xu-ly} cho thấy mỗi nhóm thông số được dùng ở bước nào. Khi video được tiếp nhận, kích thước khung hình được so với \ts{frame_size}. Video sau đó được giải mã một lần: mỗi khung hình đi qua bộ phát hiện và bộ theo vết, đồng thời các bộ đọc đèn đọc trạng thái tại các vị trí khai báo trong \ts{signals}. Khi hết video, phép biến đổi từ mỗi khung hình về khung hình tham chiếu được ước lượng theo \ts{motion}; với camera cố định, đó là phép biến đổi đồng nhất nên bước này không tốn thời gian. Trạng thái đèn được làm mượt, rồi mỗi luật nhận cùng một tập quỹ đạo, phần \ts{scene} của mình và tham số hiệu lực, tức tham số chung đã được ghi đè bằng mục \ts{settings} của camera.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{0.75\textwidth}{pl_luot_xu_ly}
+\caption{Thông số camera dùng ở từng bước của một lượt xử lý video}
+\label{fig:pl-luot-xu-ly}
+\end{figure}
+
+Hai lưu ý áp dụng cho các camera khác với giả định của phụ lục. Thứ nhất, với camera chuyển động, \ts{motion} được khai báo là \ts{orb}, kèm số thứ tự của khung hình tham chiếu (\ts{reference_frame}), các vùng bị vẽ đè lên ảnh như logo hay hình đèn mô phỏng, vốn không chuyển động theo mặt đường (\ts{excluded_areas}), số điểm đặc trưng (mặc định 6000), ngưỡng tỉ số khi ghép điểm (0,75) và ngưỡng RANSAC (2 điểm ảnh). Khi đó, mọi thông số hình học được vẽ trên khung hình tham chiếu, và vị trí của phương tiện được đổi về khung hình đó trước khi xét luật; các thông số này không dùng cho camera cố định. Thứ hai, các tham số của luật vượt đèn đỏ tính theo số khung hình và được chọn trên các video phát triển, nên với một camera có tốc độ khung hình khác nhiều, các tham số này cần được ghi đè trong mục \ts{settings}; luật đi ngược chiều tính thời gian bằng giây và tự đổi sang số khung hình theo tốc độ của từng video.
+
+\section{Đọc trạng thái đèn tín hiệu}
+\label{pl:doc-den}
+
+Thuật toán này dùng các thông số \ts{signals.reader}, \ts{signals.options} và danh sách cụm đèn của hai nhóm \ts{through} và \ts{left}. Mỗi cụm đèn có một bộ đọc riêng; với mỗi khung hình, bộ đọc trả về một trong bốn trạng thái đỏ, vàng, xanh hoặc không xác định. Ảnh được chuyển sang không gian màu HSV theo quy ước của OpenCV, trong đó sắc độ $H$ nằm trong đoạn $[0, 179]$, còn độ bão hòa $S$ và độ sáng $V$ nằm trong đoạn $[0, 255]$. Bảng~\ref{tab:pl-nguong-mau} cho các ngưỡng màu của hai cách đọc.
+
+\begin{table}[htbp]
+\centering
+\caption{Ngưỡng màu của hai cách đọc đèn tín hiệu}
+\label{tab:pl-nguong-mau}
+\begin{tabular}{|l|l|>{\centering\arraybackslash}p{3.4cm}|>{\centering\arraybackslash}p{3.4cm}|}
+\hline
+\textbf{Màu} & \textbf{Sắc độ $H$} & \textbf{$S$, $V$ tối thiểu, cách đọc lamps} & \textbf{$S$, $V$ tối thiểu, cách đọc glow} \\
+\hline
+Đỏ & $H \le 10$ hoặc $H \ge 165$ & 90, 90 & 70, 120 \\
+\hline
+Vàng & $14 \le H \le 35$ & 120, 170 & 70, 120 \\
+\hline
+Xanh & $40 \le H \le 105$ & 60, 110 & 70, 120 \\
+\hline
+\end{tabular}
+\end{table}
+
+Cách đọc \ts{lamps}, dùng ban ngày, xét riêng từng bóng đèn. Với bóng màu $c$ có tâm $(x_c, y_c)$, bộ đọc đếm số điểm ảnh $N_c$ trong ô vuông cạnh $2h+1$ quanh tâm thỏa ngưỡng của chính màu $c$, với $h$ là tham số \ts{half}, mặc định 6 điểm ảnh; ô vuông vượt ra ngoài ảnh cho $N_c = 0$. Vì mỗi bóng chỉ được xét với màu của chính nó, tấm nền màu vàng của cụm đèn, vốn sáng và bão hòa như đèn vàng, không làm sai kết quả (mục 5.2). Cách đọc \ts{glow}, dùng ban đêm, xét cả khung bao của cụm đèn: nếu độ bão hòa trung bình trong khung dưới 8, ảnh được coi là đen trắng và kết quả là không xác định; ngược lại, $N_c$ là số điểm ảnh sáng ($S \ge 70$ và $V \ge 120$) có sắc độ thuộc dải của màu $c$.
+
+Hai cách đọc dùng chung một quy tắc quyết định. Gọi $c^* = \arg\max_c N_c$ là màu có nhiều điểm ảnh nhất. Trạng thái của cụm đèn là
+\begin{equation}
+s =
+\begin{cases}
+c^* & \text{nếu } N_{c^*} \ge N_{\min} \text{ và } N_{c^*} \ge 2 \sum_{c \ne c^*} N_c,\\
+\text{không xác định} & \text{trong các trường hợp còn lại,}
+\end{cases}
+\end{equation}
+với $N_{\min}$ bằng 6 điểm ảnh cho cách đọc \ts{lamps} và 12 điểm ảnh cho cách đọc \ts{glow}. Điều kiện thứ hai đòi hỏi màu thắng phải áp đảo, nên khi nhiều màu cùng sáng, kết quả là không xác định thay vì một màu được đoán.
+
+Trạng thái của một nhóm đèn tại một khung hình được gộp từ các cụm đèn của nhóm: không xác định nếu không cụm nào đọc được, là màu chung nếu mọi cụm đọc được cho cùng một màu, và mâu thuẫn nếu chúng cho các màu khác nhau. Một nhóm không có cụm đèn nào, như nhóm rẽ trái của một camera không khai báo đèn rẽ trái, luôn ở trạng thái không xác định. Sau cả video, dãy trạng thái của mỗi nhóm được làm mượt bằng biểu quyết đa số trên cửa sổ trượt 7 khung hình (\ts{signal_smoothing_frames}), gồm khung hình đang xét cùng ba khung hình trước và ba khung hình sau nó; khi hòa phiếu, trạng thái được chọn theo một thứ tự cố định, nên kết quả luôn tái lập được. Hình~\ref{fig:pl-doc-den} tóm tắt toàn bộ quá trình.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{0.85\textwidth}{pl_doc_den}
+\caption{Đọc và làm mượt trạng thái của một nhóm đèn tín hiệu}
+\label{fig:pl-doc-den}
+\end{figure}
+
+Mỗi camera chỉ khai báo một cách đọc, nên một camera quay cả ngày lẫn đêm hiện phải dùng một cách đọc cho mọi video. Việc tự chọn cách đọc theo độ sáng của cảnh, hoặc khai báo hai cách đọc cho hai khoảng thời gian trong ngày, là một cải tiến cần làm trước khi áp dụng cho camera vận hành liên tục.
+
+\section{Luật vượt đèn đỏ}
+\label{pl:den-do}
+
+Luật vượt đèn đỏ dùng các thông số \ts{stop_line}, \ts{lane_dividers}, \ts{lane_direction_deg}, \ts{traffic_direction}, \ts{evaluable_x_max} và \ts{signal_source} của camera, kích thước khung hình để xét hộp bao chạm mép, và trạng thái đèn của hai nhóm từ mục~\ref{pl:doc-den}. Luật xét lần lượt từng quỹ đạo và cho mỗi quỹ đạo vượt vạch một bản ghi với một trong tám kết luận; chỉ kết luận nghi vi phạm mới trở thành trường hợp gửi sang kiểm duyệt. Thuật toán~\ref{alg:pl-den-do} tóm tắt các bước cho một quỹ đạo, còn Bảng~\ref{tab:pl-tham-so-den-do} ở cuối mục liệt kê các tham số chung của luật.
+
+\begin{algorithm}[htbp]
+\caption{Xét một quỹ đạo theo luật vượt đèn đỏ}
+\label{alg:pl-den-do}
+\KwIn{quỹ đạo $T$, đã nối các đoạn đứt nếu dùng phiên bản 2; cấu hình cảnh; trạng thái đã làm mượt $S_g(t)$ của mỗi nhóm đèn $g$}
+\KwOut{một bản ghi kèm kết luận, hoặc không có bản ghi}
+\lNeu{$T$ có ít hơn 8 điểm}{\TraVe không có bản ghi}
+tính $p_k$ và $h_k$ đã lọc trung vị, rồi $r_k$ và $f_k$ theo công thức~(\ref{eq:pl-khoang-cach})\;
+tìm thời điểm vượt vạch $t^*$ và hoành độ $x^*$ theo mục~\ref{pl:thoi-diem}\;
+\lNeu{không tìm được, hoặc $x^*$ nằm ngoài phạm vi của vạch dừng nới rộng 30 điểm ảnh}{\TraVe không có bản ghi}
+xác định làn theo $x^*$, nhóm đèn $g$ của làn và trạng thái $s = S_g(t^*)$\;
+\uNeu{hộp bao chạm mép ảnh tại $t^*$}{kết luận: không đánh giá được, chạm mép\;}
+\uNeuKhac{$x^* >$ \ts{evaluable_x_max}}{kết luận: không đánh giá được, vạch bị che\;}
+\uNeuKhac{$s$ là không xác định hoặc mâu thuẫn}{kết luận: không đánh giá được, đèn\;}
+\uNeuKhac{$s$ không phải đỏ}{kết luận: đèn không đỏ\;}
+\uNeuKhac{hướng đi sau vạch là rẽ phải}{kết luận: rẽ phải khi đèn đỏ\;}
+\uNeuKhac{xe đã đi qua vạch}{kết luận: nghi vi phạm\;}
+\uNeuKhac{còn quá ít khung hình sau $t^*$, hoặc xe chưa đứng yên}{kết luận: không đánh giá được, hết quỹ đạo\;}
+\lKhac{kết luận: dừng trên vạch}
+\TraVe bản ghi gồm $t^*$, $x^*$, làn, nhóm đèn, $s$, hướng đi và kết luận\;
+\end{algorithm}
+
+\subsection{Chuẩn bị quỹ đạo}
+
+Với phiên bản 2, trước hết các quỹ đạo bị đứt được nối lại theo Hình~\ref{fig:pl-noi-quy-dao}. Quỹ đạo $B$ được coi là phần tiếp theo của quỹ đạo $A$ khi $B$ bắt đầu và kết thúc muộn hơn $A$, khung hình đầu của $B$ cách khung hình cuối của $A$ không quá 6 khung hình (\ts{join_max_gap_frames}), điểm giữa cạnh đáy của hai hộp bao ở hai khung hình đó cách nhau không quá 0,1 lần chiều cao hộp cuối của $A$ (\ts{join_max_jump_heights}), và chiều cao hai hộp chênh nhau không quá 1,25 lần (\ts{join_max_size_ratio}). Trong mọi cặp nối được, cặp có độ lệch nhỏ nhất được nối trước, và việc này lặp lại cho tới khi không còn cặp nào; quỹ đạo sau khi nối có định danh dạng “$A$+$B$”. Các ngưỡng được đặt chặt có chủ ý: nối nhầm hai xe có thể gán biển số của xe này cho xe kia, còn bỏ sót một lần nối chỉ làm mất một trường hợp.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{0.75\textwidth}{pl_noi_quy_dao}
+\caption{Nối hai đoạn quỹ đạo của cùng một phương tiện (phiên bản 2)}
+\label{fig:pl-noi-quy-dao}
+\end{figure}
+
+Sau đó, quỹ đạo ngắn hơn 8 khung hình (\ts{min_track_frames}) bị bỏ qua vì quá ngắn để xét. Với mỗi khung hình $k$ của quỹ đạo, điểm $p_k = (x_k, y_k)$ là điểm giữa cạnh đáy hộp bao và $h_k$ là chiều cao hộp; cả hai được lọc trung vị trên cửa sổ 5 khung hình (\ts{smoothing_frames}) để giảm rung của hộp bao.
+
+\subsection{Khoảng cách có dấu tới vạch dừng}
+
+Gọi $L(x)$ là tung độ của vạch dừng tại hoành độ $x$, nội suy tuyến tính giữa các điểm của \ts{stop_line}; ngoài phạm vi của vạch, $L(x)$ lấy bằng tung độ của điểm đầu mút gần nhất. Đặt $\sigma = +1$ khi xe chạy ra xa camera và $\sigma = -1$ khi xe chạy về phía camera. Khoảng cách có dấu từ cạnh đáy hộp bao và từ đầu xe tới vạch là
+\begin{equation}
+r_k = \sigma\,\bigl(y_k - L(x_k)\bigr), \qquad f_k = r_k - e\,h_k,
+\label{eq:pl-khoang-cach}
+\end{equation}
+trong đó giá trị dương nghĩa là phần đó của xe còn ở trước vạch. Hệ số $e$ (\ts{entry_offset}, mặc định 0,30) đặt vị trí bánh trước phía trên cạnh đáy hộp bao một khoảng $e\,h_k$: với xe chạy ra xa camera, cạnh đáy hộp bao là đuôi xe, còn đầu xe nằm cao hơn trong ảnh. Với xe chạy về phía camera, cạnh đáy đã là đầu xe, nên camera đó đặt $e = 0$.
+
+\subsection{Thời điểm vượt vạch}
+\label{pl:thoi-diem}
+
+Thời điểm vượt vạch được tìm theo ba trường hợp, xét theo thứ tự trong Hình~\ref{fig:pl-vuot-vach}. (i) Nếu có khung hình $k$ mà $f_k > 0$ và $f_{k+1} \le 0$, lần đầu tiên như vậy cho thời điểm vượt vạch $t^* = t_{k+1}$ và hoành độ $x^* = x_{k+1}$; đây là trường hợp thấy được đầu xe vượt vạch. (ii) Nếu quỹ đạo bắt đầu khi đầu xe đã qua vạch ($f_0 \le 0$), tức đây có thể là phần sau của một quỹ đạo bị đứt, nhưng thấy được cạnh đáy vượt vạch ($r_k > 0$ và $r_{k+1} \le 0$), thời điểm đó được dùng thay. (iii) Với phiên bản 2, nếu $f_0 \le 0$ mà không thấy cạnh đáy vượt vạch, thời điểm vượt vạch được ước lượng bằng cách kéo ngược quỹ đạo về tới vạch. Ngoài ba trường hợp này, quỹ đạo không vượt vạch và không có bản ghi.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{0.8\textwidth}{pl_vuot_vach}
+\caption{Tìm thời điểm vượt vạch dừng của một quỹ đạo}
+\label{fig:pl-vuot-vach}
+\end{figure}
+
+Trong trường hợp (iii), luật lấy $n = \min(10, |T|)$ điểm đầu của quỹ đạo (\ts{hidden_fit_frames}), cần ít nhất 5 điểm, và khớp tuyến tính $f_k \approx a + v\,t_k$ cùng $x_k \approx b + u\,t_k$ trên các điểm đó. Ước lượng chỉ được chấp nhận khi xe đang rời vạch đủ nhanh, tức $v < -0{,}01\,h_0$ mỗi khung hình (\ts{hidden_min_speed}), vì một xe chậm hơn có thể đang đứng chờ chứ không phải vừa vượt vạch; khi số khung hình cần kéo ngược $\Delta = f_0 / v$ không quá 30 (\ts{hidden_max_frames}); và khi xe đi thẳng, theo nghĩa của mục~\ref{pl:huong-di}, trong $n$ điểm đó. Thời điểm và hoành độ ước lượng là
+\begin{equation}
+\hat t = t_0 - \Delta, \qquad \hat x = x_0 - u\,\Delta.
+\end{equation}
+Ước lượng cũng bị loại nếu $\hat t - 13$ (\ts{hidden_margin_frames}) nằm trước khung hình đầu tiên của video, vì khi đó không kiểm tra được trạng thái đèn trước lúc vượt vạch. Với cả ba trường hợp, điểm vượt vạch chỉ được xét nếu hoành độ của nó nằm trong phạm vi của vạch dừng, nới rộng 30 điểm ảnh ở mỗi đầu; ngoài phạm vi đó, xe không đi qua vạch dừng đã khai báo.
+
+\subsection{Làn đường và trạng thái đèn}
+
+Với các vạch chia làn $d_1 < d_2 < \dots < d_m$, lần vượt vạch thuộc làn rẽ trái nếu $x^* < d_1$, thuộc làn rẽ phải nếu $x^* \ge d_m$, và thuộc làn đi thẳng trong các trường hợp còn lại. Làn rẽ trái do nhóm đèn rẽ trái điều khiển, còn làn đi thẳng và làn rẽ phải do nhóm đèn đi thẳng điều khiển. Trạng thái đèn là trạng thái đã làm mượt của nhóm tại thời điểm vượt vạch. Với thời điểm ước lượng, vì không thấy xe lúc vượt vạch, trạng thái chỉ được nhận khi nhóm đèn giữ đúng một trạng thái suốt từ khung hình $\hat t - 13$, khoảng nửa giây trước thời điểm ước lượng, tới khung hình đầu tiên thấy xe; nếu không, trạng thái được coi là mâu thuẫn. Luật cũng ghi lại trạng thái đó đã kéo dài bao lâu trước lúc vượt vạch, và con số này xuất hiện trong lý do phát hiện để người kiểm duyệt biết đèn đã đỏ được bao lâu khi xe vượt vạch.
+
+\subsection{Hướng đi, đi qua vạch và dừng trên vạch}
+\label{pl:huong-di}
+
+Hướng đi sau vạch được xác định từ độ dịch chuyển $D = (D_x, D_y)$ của điểm $p$ từ thời điểm vượt vạch tới cuối quỹ đạo. Với $\theta = \operatorname{atan2}(D_y, D_x)$ tính bằng độ và $\alpha$ là \ts{lane_direction_deg}, góc lệch so với hướng của làn là
+\begin{equation}
+\delta = \bigl((\theta - \alpha + 180) \bmod 360\bigr) - 180 .
+\end{equation}
+Nếu $\lVert D \rVert$ dưới 60 điểm ảnh (\ts{min_heading_px}), hướng đi là chưa rõ; nếu $\delta > 35^\circ$ (\ts{turn_angle_deg}), xe rẽ phải; nếu $\delta < -35^\circ$, xe rẽ trái; còn lại là đi thẳng. Vì trục $y$ hướng xuống, góc dương ứng với chiều kim đồng hồ trên ảnh, tức về phía tay phải người lái. Hướng đi được đo so với hướng của làn chứ không theo trục ảnh, vì các làn thường chạy chéo trong ảnh.
+
+Xe được coi là đã đi qua vạch nếu sau thời điểm vượt vạch, cạnh đáy hộp bao đã qua vạch ít nhất 0,5 lần chiều cao hộp, tức $\min_{k \ge k^*} r_k \le -0{,}5\,h_{k^*}$ (\ts{pass_margin}), với $k^*$ là chỉ số của thời điểm vượt vạch. Xe được coi là đứng yên nếu điểm $p$ dịch chuyển không quá 0,15 lần chiều cao hộp (\ts{still_box_heights}) trong 15 điểm cuối của quỹ đạo (\ts{min_frames_to_decide}). Hộp bao chạm mép nếu tại thời điểm vượt vạch, nó cách mép trái, mép phải hoặc mép dưới của ảnh không quá 3 điểm ảnh (\ts{border_margin}); một hộp chạm mép có thể đã bị cắt, nên vị trí cạnh đáy của nó không đáng tin.
+
+\subsection{Kết luận và gộp trường hợp trùng}
+
+Bảng~\ref{tab:pl-ket-luan} liệt kê tám kết luận theo đúng thứ tự xét; kết luận đầu tiên có điều kiện thỏa mãn được chọn. Thứ tự này đặt các điều kiện về chất lượng dữ liệu lên trước: một lần vượt vạch chỉ được xét về đèn khi vị trí của xe đáng tin, và chỉ được xét về hướng đi khi đèn đọc được và đang đỏ. Kết luận đèn không đỏ bao gồm cả đèn vàng, nên luật hiện không gắn cờ xe vượt đèn vàng. Xe rẽ phải khi đèn đỏ không bị gắn cờ vì việc này có thể hợp lệ tùy cách tổ chức giao thông tại từng nút giao. Một xe chưa đi hẳn qua vạch khi quỹ đạo kết thúc chỉ được coi là dừng trên vạch khi đã đứng yên đủ lâu; nếu không, xe có thể vẫn đang chạy và chỉ bị mất dấu, nên kết luận là không đánh giá được. Cây quyết định tương ứng được trình bày ở Hình~\ref{fig:gp-luat-den-do}.
+
+\begin{longtable}{|c|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{6.6cm}|}
+\caption{Các kết luận của luật vượt đèn đỏ theo thứ tự xét}
+\label{tab:pl-ket-luan}\\
+\hline
+\textbf{TT} & \textbf{Kết luận (mã trong bản ghi)} & \textbf{Điều kiện} \\
+\hline
+\endfirsthead
+\hline
+\textbf{TT} & \textbf{Kết luận (mã trong bản ghi)} & \textbf{Điều kiện} \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & Không đánh giá được, chạm mép (\ts{not_evaluable_border}) & Hộp bao chạm mép ảnh tại thời điểm vượt vạch \\
+\hline
+2 & Không đánh giá được, vạch bị che (\ts{not_evaluable_occluded_line}) & $x^*$ lớn hơn \ts{evaluable_x_max} \\
+\hline
+3 & Không đánh giá được, đèn (\ts{not_evaluable_signal}) & Trạng thái đèn của nhóm là không xác định hoặc mâu thuẫn \\
+\hline
+4 & Đèn không đỏ (\ts{signal_not_red}) & Đèn xanh hoặc vàng \\
+\hline
+5 & Rẽ phải khi đèn đỏ (\ts{right_turn_on_red}) & Hướng đi sau vạch là rẽ phải \\
+\hline
+6 & Nghi vi phạm (\ts{candidate}) & Xe đã đi qua vạch \\
+\hline
+7 & Không đánh giá được, hết quỹ đạo (\ts{not_evaluable_ended}) & Quỹ đạo hoặc video còn ít hơn 15 khung hình sau thời điểm vượt vạch, hoặc xe chưa đứng yên \\
+\hline
+8 & Dừng trên vạch (\ts{stopped_at_line}) & Các trường hợp còn lại: xe đứng yên trước khi đi hẳn qua vạch \\
+\hline
+\end{longtable}
+
+Cuối cùng, các bản ghi được sắp theo thời điểm vượt vạch, và một bản ghi nghi vi phạm bị bỏ nếu đã có một bản ghi nghi vi phạm khác trước nó không quá 1 giây (\ts{duplicate_seconds}) và cách nó không quá 120 điểm ảnh theo phương ngang (\ts{duplicate_px}), vì đó thường là hai đoạn quỹ đạo của cùng một xe. Mỗi bản ghi nghi vi phạm còn lại trở thành một trường hợp, với khung hình kích hoạt là thời điểm vượt vạch. Bằng chứng kèm theo gồm hoành độ vượt vạch, làn, nhóm đèn, trạng thái đèn, hướng đi, việc thời điểm vượt vạch được thấy trực tiếp hay được ước lượng, hộp bao lúc vượt vạch và nguồn của đèn tín hiệu.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{4.4cm}|c|>{\raggedright\arraybackslash}p{7.2cm}|}
+\caption{Tham số chung của luật vượt đèn đỏ, phiên bản 2}
+\label{tab:pl-tham-so-den-do}\\
+\hline
+\textbf{Tham số} & \textbf{Mặc định} & \textbf{Ý nghĩa} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Tham số} & \textbf{Mặc định} & \textbf{Ý nghĩa} \\
+\hline
+\endhead
+\hline
+\endfoot
+\ts{version} & 2 & Phiên bản của luật, được ghi vào kết quả \\
+\hline
+\ts{entry_offset} & 0,30 & Vị trí bánh trước phía trên cạnh đáy hộp bao, tính bằng lần chiều cao hộp \\
+\hline
+\ts{pass_margin} & 0,5 & Quãng cạnh đáy phải vượt qua vạch để coi là đã đi qua, tính bằng lần chiều cao hộp \\
+\hline
+\ts{min_track_frames} & 8 & Quỹ đạo ngắn hơn bị bỏ qua \\
+\hline
+\ts{smoothing_frames} & 5 & Cửa sổ lọc trung vị vị trí và chiều cao hộp bao \\
+\hline
+\ts{min_frames_to_decide} & 15 & Số khung hình tối thiểu sau khi vượt vạch để phân biệt xe dừng với xe đang chạy \\
+\hline
+\ts{still_box_heights} & 0,15 & Dịch chuyển tối đa trong các khung hình đó để coi là đứng yên, tính bằng lần chiều cao hộp \\
+\hline
+\ts{min_heading_px} & 60 & Dịch chuyển tối thiểu sau vạch, tính bằng điểm ảnh, để xác định hướng đi \\
+\hline
+\ts{turn_angle_deg} & 35 & Góc lệch tối thiểu so với hướng của làn để coi là rẽ \\
+\hline
+\ts{border_margin} & 3 & Khoảng cách tới mép ảnh, tính bằng điểm ảnh, để coi là chạm mép \\
+\hline
+\ts{duplicate_seconds} & 1,0 & Khoảng thời gian để gộp hai bản ghi nghi vi phạm \\
+\hline
+\ts{duplicate_px} & 120 & Khoảng cách ngang để gộp hai bản ghi nghi vi phạm \\
+\hline
+\ts{join_fragments} & Bật & Nối các quỹ đạo rõ ràng là một xe (phiên bản 2) \\
+\hline
+\ts{join_max_gap_frames} & 6 & Khoảng cách tối đa giữa hai đoạn, tính bằng khung hình \\
+\hline
+\ts{join_max_jump_heights} & 0,1 & Độ lệch vị trí tối đa ở điểm nối, tính bằng lần chiều cao hộp \\
+\hline
+\ts{join_max_size_ratio} & 1,25 & Tỉ lệ chênh chiều cao hộp tối đa giữa hai đoạn \\
+\hline
+\ts{estimate_hidden_entry} & Bật & Ước lượng thời điểm vượt vạch của xe bị che (phiên bản 2) \\
+\hline
+\ts{hidden_fit_frames} & 10 & Số điểm đầu của quỹ đạo dùng để kéo ngược về vạch \\
+\hline
+\ts{hidden_max_frames} & 30 & Số khung hình kéo ngược tối đa \\
+\hline
+\ts{hidden_margin_frames} & 13 & Số khung hình trước thời điểm ước lượng mà đèn phải giữ nguyên trạng thái \\
+\hline
+\ts{hidden_min_speed} & 0,01 & Tốc độ rời vạch tối thiểu, tính bằng lần chiều cao hộp mỗi khung hình \\
+\hline
+\ts{signal_smoothing_frames} & 7 & Cửa sổ biểu quyết làm mượt trạng thái đèn \\
+\hline
+\end{longtable}
+
+\section{Luật đi ngược chiều}
+\label{pl:nguoc-chieu}
+
+Luật đi ngược chiều dùng hai thông số của camera: điểm tụ \ts{vanishing_point} và các vùng đường \ts{regions}, mỗi vùng gồm một đa giác, một hướng được phép và một sai số góc; ngoài ra, kích thước khung hình được dùng để xét hộp bao chạm mép. Với mỗi điểm của quỹ đạo, luật lấy điểm giữa cạnh đáy $b_k$ và điểm giữa cạnh đỉnh $a_k$ của hộp bao, cùng chiều cao hộp $h_k$; một hộp bao bị coi là chạm mép nếu cách một trong bốn mép ảnh không quá 3 điểm ảnh. Các khoảng thời gian của luật được đổi sang số khung hình theo tốc độ khung hình của video: cửa sổ xét dài $W$ khung hình ứng với 2 giây (\ts{window_seconds}), $b_k$ và $a_k$ được lọc trung vị trên khoảng 0,15 giây (\ts{smoothing_seconds}), và khoảng gộp là 0,25 giây (\ts{merge_gap_seconds}).
+
+Vì các làn đường hội tụ về điểm tụ $v$ trong ảnh, hướng được phép thay đổi theo vị trí. Tại vị trí $m$ thuộc một vùng có chiều đi được phép là ra xa camera, hướng được phép là vectơ đơn vị
+\begin{equation}
+u(m) = \frac{v - m}{\lVert v - m \rVert},
+\end{equation}
+còn với vùng có chiều đi về phía camera, hướng được phép là $-u(m)$. Luật xét mọi cửa sổ từ điểm $i$ tới điểm $j$ của quỹ đạo sao cho $t_j = t_i + W$; cửa sổ chỉ được xét khi quỹ đạo có điểm đúng tại khung hình $t_i + W$. Với trung điểm $m = (b_i + b_j)/2$, độ dịch chuyển $d = b_j - b_i$ và hướng được phép $u$ tại $m$, các đại lượng của cửa sổ là
+\begin{equation}
+\begin{gathered}
+o = -\,d \cdot u, \qquad o_h = \frac{o}{\tilde h}, \qquad o_{\text{đỉnh}} = -\,(a_j - a_i) \cdot u,\\
+\varphi = \arccos\frac{o}{\lVert d \rVert}, \qquad \rho = \frac{j - i + 1}{W + 1},
+\end{gathered}
+\end{equation}
+trong đó $o$ là quãng đi ngược chiều tính bằng điểm ảnh, $\tilde h$ là trung vị chiều cao hộp trong cửa sổ, $\varphi$ là góc giữa độ dịch chuyển và hướng ngược với hướng được phép (lấy bằng $180^\circ$ khi $d = 0$), và $\rho$ là tỉ lệ khung hình của cửa sổ có thấy xe. Cửa sổ được xét theo năm điều kiện. Điều kiện C1: trung điểm $m$ nằm trong một vùng đường, và vùng đầu tiên chứa $m$ được dùng. Điều kiện C2: $\varphi$ không lớn hơn sai số góc \ts{tolerance_deg} của vùng. Điều kiện C3: $o_h \ge 1{,}0$ (\ts{min_opposing_heights}), tức xe đi ngược chiều một quãng ít nhất bằng chiều cao của chính nó. Điều kiện C4: $o > 0$ và $o_{\text{đỉnh}} \ge 0{,}25\,o$ (\ts{min_top_edge_share}). Điều kiện C5: $\rho \ge 0{,}8$ (\ts{min_observed_fraction}) và không hộp bao nào trong cửa sổ chạm mép.
+
+Điều kiện C3 đo quãng đường bằng chiều cao hộp bao chứ không bằng điểm ảnh, nên ngưỡng tự co giãn theo kích thước của xe trong ảnh, dù xe ở gần hay xa camera. Điều kiện C4 loại các hộp bao chỉ lớn dần: khi phần dưới của một xe ra khỏi chỗ bị che, cạnh đáy hộp bao dịch về phía camera dù xe không di chuyển, nên luật đòi hỏi cạnh đỉnh cũng phải dịch ngược chiều ít nhất một phần tư quãng của cạnh đáy. Một cửa sổ đạt C5 là cửa sổ dùng được, và một cửa sổ dùng được đạt cả C2, C3, C4 là cửa sổ vi phạm. Kết luận của quỹ đạo là nghi vi phạm nếu có ít nhất một cửa sổ vi phạm; không vi phạm nếu có cửa sổ dùng được nhưng không cửa sổ nào vi phạm; không đánh giá được nếu quỹ đạo từng ở trong một vùng đường nhưng không có cửa sổ dùng được; và ngoài vùng nếu quỹ đạo không bao giờ ở trong vùng nào. Việc tách “không đánh giá được” khỏi “không vi phạm” giữ đúng nguyên tắc chung của hai luật: không kiểm tra được khác với đã kiểm tra mà không thấy vi phạm.
+
+\begin{figure}[htbp]
+\centering
+\hinhmmd{0.85\textwidth}{pl_nguoc_chieu}
+\caption{Luật đi ngược chiều cho một quỹ đạo}
+\label{fig:pl-nguoc-chieu}
+\end{figure}
+
+Các cửa sổ vi phạm của một quỹ đạo được sắp theo thời điểm bắt đầu, và một cửa sổ được gộp vào nhóm trước nếu cùng vùng đường và bắt đầu không muộn hơn điểm kết thúc của cửa sổ cuối trong nhóm cộng thêm 0,25 giây. Mỗi nhóm trở thành một trường hợp, bắt đầu ở đầu cửa sổ đầu tiên, kích hoạt ở cuối cửa sổ đầu tiên và kết thúc ở cuối cửa sổ cuối cùng; bằng chứng lấy từ cửa sổ có quãng ngược chiều $o_h$ lớn nhất. Vì vậy, một quỹ đạo có thể cho nhiều trường hợp nếu xe đi ngược chiều ở hai lúc cách xa nhau. Hình~\ref{fig:pl-nguoc-chieu} tóm tắt luật, và Bảng~\ref{tab:pl-tham-so-nguoc-chieu} liệt kê các tham số chung.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{4.4cm}|c|>{\raggedright\arraybackslash}p{7.2cm}|}
+\caption{Tham số chung của luật đi ngược chiều, phiên bản 1}
+\label{tab:pl-tham-so-nguoc-chieu}\\
+\hline
+\textbf{Tham số} & \textbf{Mặc định} & \textbf{Ý nghĩa} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Tham số} & \textbf{Mặc định} & \textbf{Ý nghĩa} \\
+\hline
+\endhead
+\hline
+\endfoot
+\ts{version} & 1 & Phiên bản của luật, được ghi vào kết quả \\
+\hline
+\ts{window_seconds} & 2,0 & Độ dài cửa sổ xét, tính bằng giây \\
+\hline
+\ts{smoothing_seconds} & 0,15 & Cửa sổ lọc trung vị vị trí, tính bằng giây \\
+\hline
+\ts{merge_gap_seconds} & 0,25 & Khoảng cách tối đa giữa hai cửa sổ vi phạm được gộp \\
+\hline
+\ts{min_opposing_heights} & 1,0 & C3: quãng ngược chiều tối thiểu, tính bằng lần chiều cao hộp \\
+\hline
+\ts{min_top_edge_share} & 0,25 & C4: tỉ lệ tối thiểu của quãng ngược chiều mà cạnh đỉnh phải đi được \\
+\hline
+\ts{min_observed_fraction} & 0,8 & C5: tỉ lệ khung hình tối thiểu của cửa sổ có thấy xe \\
+\hline
+\ts{border_margin} & 3 & C5: khoảng cách tới mép ảnh, tính bằng điểm ảnh, để coi là chạm mép \\
+\hline
+\end{longtable}
+
+Mỗi camera chỉ có một điểm tụ, nên cách tính hướng được phép giả định đoạn đường thẳng, nơi mọi làn hội tụ về cùng một điểm. Với đoạn đường cong hoặc nút giao có nhiều hướng đi, mỗi vùng cần một hướng được phép riêng, và đây là một mở rộng cần làm khi áp dụng luật cho các loại cảnh đó.
+
+\end{document}

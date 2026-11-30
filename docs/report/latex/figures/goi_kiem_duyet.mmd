@@ -1,0 +1,27 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  subgraph FE["Ứng dụng web (frontend/src)"]
+    pages["pages<br/>(các trang)"]
+    ui["layout, components"]
+    auth["auth<br/>(phiên, vai trò)"]
+    apiif["api<br/>(giao diện ReviewApi)"]
+  end
+  subgraph BE["API kiểm duyệt (tvd_review)"]
+    routes["Tầng định tuyến<br/>accounts, cameras, segments,<br/>cases, decisions, stats, health"]
+    deps["dependencies<br/>(kiểm tra phiên và vai trò)"]
+    biz["Tầng nghiệp vụ<br/>cases.review, decisions.service,<br/>registry.lookup"]
+    models["Tầng dữ liệu<br/>models (SQLAlchemy), db"]
+    integ["Tầng tích hợp<br/>detection (DetectionClient),<br/>registry.service (VehicleRegistry), storage"]
+  end
+  worker["worker<br/>(tiến trình riêng)"]
+  pages -.-> ui
+  pages -.-> auth
+  pages -.-> apiif
+  auth -.-> apiif
+  apiif -.->|"HTTP theo hợp đồng OpenAPI"| routes
+  routes -.-> deps
+  routes -.-> biz
+  biz -.-> models
+  biz -.-> integ
+  worker -.-> models
+  worker -.-> integ

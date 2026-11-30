@@ -1,0 +1,321 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% Chương này có độ dài từ 9 đến 11 trang.
+
+% Với phương pháp phân tích thiết kế hướng đối tượng, sinh viên sử dụng biểu đồ use case theo hướng dẫn của template này. Với các phương pháp khác, sinh viên trao đổi với giáo viên hướng dẫn để đổi tên và sắp xếp lại đề mục cho phù hợp. Ví dụ, thay vì sử dụng biểu đồ use case, sinh viên đi theo hướng tiếp cận Agile có thể dùng User Story.
+
+
+% \textbf{Lưu ý}: Mỗi chương nên có thêm 1 đoạn mở đầu chương và kết thúc chương, mở đầu giới thiệu những nội dung sẽ trình bày trong chương, kết thúc tổng kết lại các nội dung đã trình bày
+Chương 1 đã nêu bài toán, mục tiêu và định hướng giải pháp của đồ án. Chương này xác định cụ thể hệ thống cần làm gì. Mục 2.1 khảo sát quy trình xử lý vi phạm qua hình ảnh hiện nay, các hệ thống đã được triển khai và các ứng dụng tương tự. Mục 2.2 tổng quan các chức năng qua biểu đồ use case và quy trình nghiệp vụ. Mục 2.3 đặc tả chi tiết các use case quan trọng nhất.
+
+\section{Khảo sát hiện trạng}
+\label{section:2.1}
+Yêu cầu của hệ thống được khảo sát từ ba nguồn: (i) người dùng và quy trình nghiệp vụ mà họ đang thực hiện, (ii) các hệ thống đã được triển khai, và (iii) các ứng dụng có chức năng tương tự. Do không có điều kiện khảo sát trực tiếp lực lượng Cảnh sát giao thông, nhu cầu của người dùng được xác định từ quy trình xử lý vi phạm qua hình ảnh do văn bản pháp luật quy định và từ mô tả công khai của các hệ thống đang vận hành.
+
+\subsection{Người dùng và quy trình nghiệp vụ}
+
+Thông tư 73/2024/TT-BCA quy định trình tự xử lý đối với trường hợp vi phạm được ghi nhận bằng phương tiện, thiết bị kỹ thuật nghiệp vụ nhưng không dừng được phương tiện để kiểm soát \cite{tt73_2024}. Trong thời hạn 10 ngày kể từ ngày phát hiện vi phạm, người có thẩm quyền xử phạt của cơ quan Công an nơi phát hiện phải xác định thông tin phương tiện và chủ phương tiện thông qua cơ quan đăng ký xe và Cơ sở dữ liệu quốc gia về dân cư, gửi thông báo yêu cầu chủ phương tiện đến giải quyết, đồng thời cập nhật thông tin vi phạm, gồm loại phương tiện, biển số, màu biển, thời gian, địa điểm, hành vi vi phạm, đơn vị phát hiện và đơn vị giải quyết, lên trang thông tin điện tử của Cục Cảnh sát giao thông và ứng dụng VNeTraffic. Khi chủ phương tiện đến, người có thẩm quyền giải quyết vụ việc theo quy định. Nếu quá 20 ngày kể từ ngày gửi thông báo mà chủ phương tiện không đến, cơ quan Công an gửi cảnh báo phương tiện vi phạm cho cơ quan đăng kiểm và cơ quan đăng ký xe. Việc chuyển kết quả và thông báo giữa các đơn vị được thực hiện bằng phương thức điện tử, kết nối và chia sẻ dữ liệu.
+
+Từ quy trình này có thể xác định hai nhóm người dùng trực tiếp của hệ thống. Nhóm thứ nhất là người có thẩm quyền xử phạt, chịu trách nhiệm xác nhận vi phạm, xác định chủ phương tiện và ra quyết định. Nhóm thứ hai là cán bộ nghiệp vụ, cần theo dõi tình hình các camera và các trường hợp vi phạm nhưng không có quyền kết luận. Chủ phương tiện chịu tác động của quyết định nhưng không trực tiếp sử dụng hệ thống trong phạm vi đồ án. Nhu cầu của các nhóm người dùng gồm: (i) mỗi trường hợp phải có bằng chứng đủ rõ để xác nhận vi phạm mà không phải xem lại toàn bộ video; (ii) biển số phải được xác nhận trước khi tra cứu chủ phương tiện, vì đọc sai một ký tự là gửi thông báo cho nhầm người; (iii) kết quả phân tích video phải có sớm để kịp thời hạn 10 ngày; và (iv) mọi thao tác phải được lưu vết để giải trình khi có khiếu nại.
+
+\subsection{Các hệ thống đã triển khai}
+
+Mục 1.2 đã giới thiệu hai hướng hệ thống đang được dùng để xử phạt qua hình ảnh. Ở hướng thứ nhất, camera xử phạt vượt đèn đỏ ở nhiều thành phố trên thế giới được nối với đèn tín hiệu và với cảm biến ngay trước vạch dừng; mỗi ảnh hoặc đoạn video đều được cảnh sát hoặc nhân viên được ủy quyền xem lại trước khi gửi giấy phạt \cite{iihs_redlight}, còn việc lắp đặt camera và xử lý hình ảnh thường do nhà cung cấp đảm nhận \cite{cdc_redlight}. Ưu điểm của hướng này là thời điểm xe vượt vạch được xác định trực tiếp nhờ cảm biến nên bằng chứng rõ ràng, và việc con người xem lại từng trường hợp đã trở thành thông lệ. Nhược điểm là mỗi hướng đường cần lắp cảm biến và kết nối với đèn tín hiệu, mỗi hệ thống chỉ phục vụ loại vi phạm mà nó được thiết kế, và người sử dụng phụ thuộc vào nhà cung cấp.
+
+Ở hướng thứ hai, hệ thống camera AI của Hà Nội phân tích chính hình ảnh camera để tự động phát hiện 28 lỗi vi phạm phổ biến, ghi nhận kèm hình ảnh và đoạn video; các trường hợp được rà soát, kiểm duyệt trước khi gửi thông báo, và người vi phạm có thể giải quyết trực tuyến qua ứng dụng iHanoi \cite{bocongan2026cameraai}. Ưu điểm là việc phát hiện dựa trên hình ảnh nên một camera phục vụ được nhiều loại vi phạm. Nhược điểm, từ góc nhìn của người nghiên cứu hoặc của một địa phương muốn áp dụng, là đây là hệ thống đóng: phương pháp phát hiện, độ chính xác và tỷ lệ trường hợp bị loại khi kiểm duyệt không được công bố, nên không thể đánh giá hay điều chỉnh hệ thống.
+
+\subsection{Các ứng dụng tương tự}
+
+Nhóm ứng dụng tương tự thứ nhất là các thư viện và dịch vụ nhận dạng biển số. OpenALPR là thư viện mã nguồn mở viết bằng C++, phân tích ảnh và luồng video để tìm biển số và trả về chuỗi ký tự kèm độ tin cậy \cite{openalpr}. fast-alpr là khung nhận dạng biển số mã nguồn mở, ghép bộ phát hiện biển số của open-image-models với bộ nhận dạng ký tự fast-plate-ocr, và cho phép thay từng mô hình \cite{fastalpr}. Plate Recognizer là dịch vụ thương mại chạy trên đám mây hoặc tại chỗ, nhận ảnh hoặc luồng video từ camera và trả về biển số cùng hãng, mẫu và màu xe \cite{platerecognizer}. Các sản phẩm này đọc được biển số nhưng không xác định hành vi vi phạm: chúng trả lời câu hỏi “xe nào” chứ không trả lời “xe đó đã làm gì”, và không có quy trình kiểm duyệt.
+
+Nhóm thứ hai là các nền tảng phân tích video. NVIDIA DeepStream là bộ công cụ phân tích luồng video được xây dựng trên GStreamer, cung cấp sẵn các khối giải mã video, suy luận bằng TensorRT hoặc Triton và theo vết đối tượng, được tối ưu cho GPU NVIDIA và thiết bị Jetson \cite{deepstream}. Nền tảng này giúp xây dựng nhanh đường ống xử lý video, nhưng luật xác định vi phạm, cách trích xuất bằng chứng và quy trình kiểm duyệt đều do người dùng tự xây dựng.
+
+\subsection{Đánh giá và các tính năng cần phát triển}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.0cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{2.4cm}|}
+\hline
+\textbf{Tiêu chí} & \textbf{Camera đèn đỏ dùng cảm biến} & \textbf{Camera AI của Hà Nội} & \textbf{Thư viện, dịch vụ đọc biển số} & \textbf{Nền tảng DeepStream} & \textbf{Hệ thống của đồ án} \\
+\hline
+Cách phát hiện vi phạm & Cảm biến trước vạch dừng, nối với đèn tín hiệu & Phân tích hình ảnh camera & Không phát hiện vi phạm, chỉ đọc biển số & Không có sẵn, người dùng tự xây dựng & Mô hình học sâu và luật trên quỹ đạo \\
+\hline
+Loại vi phạm & Vượt đèn đỏ & 28 lỗi phổ biến & Không có & Tùy ứng dụng & Vượt đèn đỏ, đi ngược chiều \\
+\hline
+Bằng chứng & Ảnh, đoạn video & Ảnh, đoạn video & Ảnh và chuỗi ký tự biển số & Tùy ứng dụng & Đoạn video, ba ảnh, ảnh biển số, lý do và cảnh báo \\
+\hline
+Kiểm duyệt của con người & Có, xem lại từng trường hợp & Có, rà soát và kiểm duyệt & Không có & Không có & Có, kèm phân quyền và lưu vết \\
+\hline
+Mã nguồn và độ chính xác & Thường do nhà cung cấp vận hành & Không công bố & OpenALPR, fast-alpr mở; Plate Recognizer thương mại & Bộ công cụ của NVIDIA, chạy trên GPU NVIDIA & Mã nguồn mở, kèm phương pháp và kết quả đo \\
+\hline
+\end{tabular}
+\caption{So sánh các hệ thống và ứng dụng đã khảo sát}
+\label{tab:khao-sat}
+\end{table}
+
+Bảng~\ref{tab:khao-sat} tóm tắt kết quả so sánh. Chưa có giải pháp nào vừa phát hiện vi phạm từ video, vừa chuẩn bị bằng chứng cho người kiểm duyệt, vừa công khai phương pháp và độ chính xác: các hệ thống xử phạt đang vận hành có quy trình kiểm duyệt nhưng là hệ thống đóng, còn các công cụ mở chỉ giải quyết từng khâu. Từ quy trình nghiệp vụ và nhu cầu người dùng đã nêu, các tính năng quan trọng cần phát triển gồm: (i) tiếp nhận video theo từng camera, xếp hàng và xử lý ở chế độ nền, vì việc phân tích video tốn nhiều thời gian; (ii) phát hiện các trường hợp có dấu hiệu vượt đèn đỏ hoặc đi ngược chiều theo cấu hình riêng của từng camera; (iii) lập hồ sơ cho mỗi trường hợp với đoạn video, ảnh trước, trong và sau thời điểm vi phạm, ảnh biển số, lý do và các cảnh báo; (iv) kiểm duyệt từng hồ sơ, trong đó biển số phải được người có thẩm quyền xác nhận hoặc sửa trước khi tra cứu; (v) tra cứu chủ phương tiện và lập quyết định xử phạt; (vi) phân quyền giữa người có thẩm quyền và cán bộ nghiệp vụ, lưu vết mọi thao tác; và (vii) thống kê tổng quan về video, hồ sơ và quyết định. Các tính năng này được mô hình hóa thành use case trong mục 2.2.
+
+\section{Tổng quan chức năng}
+\label{section:2.2}
+Mục này tóm tắt các chức năng của hệ thống ở mức tổng quan, gồm biểu đồ use case tổng quát, biểu đồ phân rã của ba use case chính và quy trình nghiệp vụ xử lý một vi phạm. Đặc tả chi tiết của các use case quan trọng nhất được trình bày ở mục 2.3.
+
+\subsection{Biểu đồ use case tổng quát}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/uc_tong_quat.png}
+\caption{Biểu đồ use case tổng quát}
+\label{fig:uc-tong-quat}
+\end{figure}
+
+Hình~\ref{fig:uc-tong-quat} trình bày biểu đồ use case tổng quát của hệ thống. Hệ thống có năm tác nhân. Người dùng là tác nhân trừu tượng, đại diện cho mọi người đã đăng nhập, với hai tác nhân con. Cán bộ nghiệp vụ theo dõi các camera, các video và các trường hợp vi phạm nhưng chỉ được xem; cán bộ không thấy thông tin chủ phương tiện và nội dung quyết định xử phạt. Người có thẩm quyền có mọi quyền của cán bộ, và thêm quyền gửi video, kiểm duyệt các trường hợp vi phạm, tra cứu chủ phương tiện và ban hành quyết định xử phạt. Thiết bị camera là thiết bị ghi hình, tự động gửi từng đoạn video về hệ thống bằng khóa thiết bị; trong phạm vi đồ án, tác nhân này được giả lập. Sổ đăng ký phương tiện là hệ thống bên ngoài, cung cấp thông tin chủ phương tiện theo biển số; trong đồ án, đây là một cơ sở dữ liệu mô phỏng với dữ liệu sinh ngẫu nhiên.
+
+Hệ thống có sáu use case chính. Use case Đăng nhập xác thực người dùng và xác định vai trò, từ đó quyết định các chức năng người dùng được thấy và được làm. Use case Xem tổng quan hiển thị số trường hợp vi phạm theo trạng thái, theo loại vi phạm, theo camera và theo ngày trong 14 ngày gần nhất, cùng số video đang xử lý; người có thẩm quyền thấy thêm số quyết định đã ban hành và tổng tiền phạt. Use case Xem danh sách camera cho biết mỗi camera đặt ở đâu, phát hiện những loại vi phạm nào và đã được dịch vụ phát hiện hỗ trợ hay chưa. Ba use case còn lại, Quản lý video, Kiểm duyệt trường hợp vi phạm và Quản lý quyết định xử phạt, được phân rã trong các mục tiếp theo.
+
+\subsection{Biểu đồ use case phân rã Quản lý video}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth,height=0.72\textheight,keepaspectratio]{figures/uc_quan_ly_video.png}
+\caption{Biểu đồ use case phân rã Quản lý video}
+\label{fig:uc-quan-ly-video}
+\end{figure}
+
+Hình~\ref{fig:uc-quan-ly-video} phân rã use case Quản lý video. Use case Gửi video có hai tác nhân: thiết bị camera gửi video qua API bằng khóa thiết bị, còn người có thẩm quyền gửi video qua trang giả lập camera, đóng vai trò của thiết bị trong giai đoạn chưa có thiết bị thật. Mỗi video được gửi kèm mã camera và thời điểm bắt đầu ghi, để hệ thống đổi vị trí trong video thành thời điểm thực của vi phạm. Sau khi nhận, hệ thống tự động đưa video vào hàng đợi, gửi sang dịch vụ phát hiện và nhập kết quả. Use case Xem danh sách video và trạng thái xử lý cho mọi người dùng biết mỗi video đang chờ, đang xử lý kèm tiến độ, đã xong với bao nhiêu trường hợp vi phạm, hay đã thất bại kèm lý do. Use case Xem chi tiết video được mở rộng bởi hai use case: xem video gốc và xem các trường hợp vi phạm tìm được trong video đó.
+
+\subsection{Biểu đồ use case phân rã Kiểm duyệt trường hợp vi phạm}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/uc_kiem_duyet.png}
+\caption{Biểu đồ use case phân rã Kiểm duyệt trường hợp vi phạm}
+\label{fig:uc-kiem-duyet}
+\end{figure}
+
+Hình~\ref{fig:uc-kiem-duyet} phân rã use case Kiểm duyệt trường hợp vi phạm. Mọi người dùng có thể xem danh sách trường hợp vi phạm, mở rộng bằng việc lọc theo trạng thái, loại vi phạm, camera, khoảng ngày và tìm theo biển số. Mọi người dùng cũng có thể xem chi tiết một trường hợp, gồm đoạn video, ba ảnh bằng chứng, ảnh biển số, lý do hệ thống đưa ra và các cảnh báo, mở rộng bằng việc xem lịch sử các thao tác đã thực hiện trên trường hợp đó.
+
+Các use case còn lại chỉ dành cho người có thẩm quyền và phụ thuộc vào trạng thái của trường hợp. Xác nhận vi phạm chỉ áp dụng cho trường hợp đang chờ duyệt và bắt buộc nhập biển số đã kiểm tra; kết quả đọc biển số của hệ thống chỉ được điền sẵn khi hệ thống đọc chắc chắn, còn khi chưa chắc chắn thì chỉ hiển thị như một gợi ý. Bác bỏ trường hợp bắt buộc nhập lý do. Sửa biển số chỉ áp dụng cho trường hợp đã xác nhận, và mỗi lần sửa đều được ghi lại. Thu hồi xác nhận cho phép bác bỏ một trường hợp đã xác nhận nhưng chưa có quyết định, khi trường hợp được xác nhận nhầm hoặc biển số không bao giờ tìm thấy trong sổ đăng ký. Tra cứu chủ phương tiện dùng biển số đã xác nhận để lấy thông tin chủ phương tiện và phương tiện từ sổ đăng ký. Nếu hai người có thẩm quyền cùng thao tác trên một trường hợp, chỉ thao tác đến trước được ghi nhận.
+
+\subsection{Biểu đồ use case phân rã Quản lý quyết định xử phạt}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth,height=0.72\textheight,keepaspectratio]{figures/uc_quyet_dinh.png}
+\caption{Biểu đồ use case phân rã Quản lý quyết định xử phạt}
+\label{fig:uc-quyet-dinh}
+\end{figure}
+
+Hình~\ref{fig:uc-quyet-dinh} phân rã use case Quản lý quyết định xử phạt, chỉ dành cho người có thẩm quyền. Ban hành quyết định xử phạt bao gồm việc tra cứu chủ phương tiện, vì quyết định chỉ được lập khi đã tìm thấy chủ phương tiện. Khi lập quyết định, hệ thống hiển thị khung tiền phạt tương ứng với loại vi phạm và loại phương tiện; người có thẩm quyền nhập số tiền trong khung đó. Quyết định được cấp số theo thứ tự trong năm và lưu lại bản sao thông tin người ban hành, chủ phương tiện, phương tiện và hành vi vi phạm tại thời điểm ban hành, nên các thay đổi sau đó không làm thay đổi quyết định đã ban hành. Xem danh sách quyết định liệt kê các quyết định từ mới đến cũ, và Xem và in quyết định hiển thị quyết định theo khổ A4 để in ra hoặc lưu thành tệp PDF.
+
+\subsection{Quy trình nghiệp vụ}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/hd_quy_trinh.png}
+\caption{Biểu đồ hoạt động của quy trình xử lý một vi phạm}
+\label{fig:hd-quy-trinh}
+\end{figure}
+
+Quy trình nghiệp vụ quan trọng nhất của hệ thống là xử lý một vi phạm, từ khi video được gửi đến khi quyết định xử phạt được in ra. Quy trình này kết hợp các use case Gửi video, Xác nhận vi phạm, Bác bỏ trường hợp, Sửa biển số, Tra cứu chủ phương tiện, Thu hồi xác nhận và Ban hành quyết định xử phạt, và được minh họa trong Hình~\ref{fig:hd-quy-trinh}, trong đó mỗi hoạt động ghi kèm tác nhân hoặc thành phần thực hiện nó. Thiết bị camera hoặc người có thẩm quyền gửi một đoạn video kèm mã camera và thời điểm bắt đầu ghi. Hệ thống kiểm duyệt kiểm tra camera, lưu video và gửi sang dịch vụ phát hiện vi phạm. Dịch vụ này phát hiện và theo vết phương tiện, áp dụng các luật vi phạm theo cấu hình của camera, trích xuất bằng chứng và đọc biển số, rồi trả kết quả về; hệ thống kiểm duyệt nhập mỗi kết quả thành một trường hợp ở trạng thái chờ duyệt.
+
+Người có thẩm quyền xem bằng chứng, lý do và các cảnh báo của từng trường hợp. Nếu không có vi phạm, người có thẩm quyền bác bỏ trường hợp kèm lý do; hệ thống lưu vết thao tác và xóa bằng chứng, vì phương tiện đã được xác định là không vi phạm. Nếu có vi phạm, người có thẩm quyền xác nhận và nhập biển số đã kiểm tra, sau đó hệ thống tra cứu chủ phương tiện trong sổ đăng ký. Khi không tìm thấy, người có thẩm quyền sửa biển số và tra cứu lại, hoặc thu hồi xác nhận nếu biển số không thể xác định. Khi tìm thấy, người có thẩm quyền lập quyết định với số tiền trong khung tiền phạt; hệ thống cấp số quyết định và lưu bản sao thông tin, và người có thẩm quyền in quyết định. Mọi thao tác trong quy trình đều được ghi vào lịch sử của trường hợp.
+
+\section{Đặc tả chức năng}
+\label{section:2.3}
+
+Mục này đặc tả bốn use case quan trọng nhất của hệ thống. Gửi video là đầu vào của toàn bộ quy trình. Xác nhận vi phạm là bước con người kiểm duyệt kết quả của máy. Tra cứu chủ phương tiện phụ thuộc vào một hệ thống bên ngoài và quyết định việc có lập được quyết định hay không. Ban hành quyết định xử phạt tạo ra kết quả cuối cùng của quy trình. Mỗi đặc tả gồm tên use case, tác nhân, tiền điều kiện, luồng sự kiện chính, luồng sự kiện thay thế và hậu điều kiện. Bốn use case Bác bỏ trường hợp, Sửa biển số, Thu hồi xác nhận và Đăng nhập được đặc tả thêm ở Phụ lục B.
+
+\subsection{Đặc tả use case Gửi video}
+
+Bảng~\ref{tab:uc-gui-video} đặc tả use case Gửi video. Luồng chính mô tả cách người có thẩm quyền gửi video qua trang giả lập camera; thiết bị camera đi theo luồng thay thế 1a, gọi thẳng API với khóa thiết bị. Hệ thống trả lời ngay sau khi lưu video và không chờ dịch vụ phát hiện, vì việc phân tích video có thể kéo dài nhiều phút.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC01 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Gửi video \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền, Thiết bị camera \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập, hoặc thiết bị có khóa thiết bị hợp lệ. Camera đã được khai báo trong hệ thống và trong dịch vụ phát hiện vi phạm. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Mở trang Giả lập camera. \\
+\hline
+2 & Hệ thống & Hiển thị biểu mẫu gồm danh sách các camera đang hoạt động và được dịch vụ phát hiện hỗ trợ, thời điểm bắt đầu ghi (mặc định là thời điểm hiện tại theo giờ Việt Nam) và ô chọn tệp video. \\
+\hline
+3 & Người có thẩm quyền & Chọn camera, thời điểm bắt đầu ghi và tệp video, rồi chọn Gửi video. \\
+\hline
+4 & Hệ thống & Kiểm tra camera đang hoạt động và có trong dịch vụ phát hiện, lưu tệp video và tạo một video ở trạng thái Đã nhận. \\
+\hline
+5 & Hệ thống & Thông báo đã nhận video và đưa vào hàng đợi xử lý, kèm liên kết tới trang chi tiết của video. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1a & Thiết bị camera & Gửi yêu cầu tới API kèm khóa thiết bị, mã camera, thời điểm bắt đầu ghi có múi giờ và tệp video, thay cho các bước 1 đến 3. Hệ thống thực hiện bước 4 và trả về thông tin của video vừa tạo. \\
+\hline
+1b & Hệ thống & Người gửi không có khóa thiết bị hợp lệ và không đăng nhập với vai trò người có thẩm quyền: từ chối yêu cầu. \\
+\hline
+4a & Hệ thống & Camera không tồn tại, đã ngừng hoạt động, hoặc dịch vụ phát hiện không có camera này: báo lỗi, không lưu video. \\
+\hline
+4b & Hệ thống & Tệp video rỗng hoặc vượt giới hạn dung lượng (4096 MB): báo lỗi và xóa phần đã lưu. \\
+\hline
+4c & Hệ thống & Thời điểm bắt đầu ghi không kèm múi giờ: báo lỗi, vì không đổi được vị trí trong video thành thời điểm thực. \\
+\hline
+4d & Hệ thống & Dịch vụ phát hiện không trả lời khi kiểm tra camera: vẫn nhận video; video chờ trong hàng đợi đến khi dịch vụ hoạt động trở lại. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Video được lưu ở trạng thái Đã nhận. Tiến trình xử lý nền gửi video sang dịch vụ phát hiện, theo dõi tiến độ và nhập kết quả thành các trường hợp vi phạm ở trạng thái Chờ duyệt. \\
+\hline
+\caption{Đặc tả use case Gửi video}\label{tab:uc-gui-video}
+\end{longtable}
+
+\subsection{Đặc tả use case Xác nhận vi phạm}
+
+Bảng~\ref{tab:uc-xac-nhan} đặc tả use case Xác nhận vi phạm. Điểm quan trọng của use case này là biển số do người có thẩm quyền nhập và chịu trách nhiệm, còn kết quả đọc của hệ thống chỉ được điền sẵn khi hệ thống đọc chắc chắn. Mỗi thao tác chỉ được áp dụng khi trường hợp còn ở trạng thái Chờ duyệt, nên hai người cùng xác nhận một trường hợp sẽ không tạo ra hai kết quả.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC02 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Xác nhận vi phạm \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Chờ duyệt. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Mở trang chi tiết của một trường hợp đang chờ duyệt. \\
+\hline
+2 & Hệ thống & Hiển thị đoạn video, ba ảnh bằng chứng, ảnh biển số, lý do, các cảnh báo và kết quả đọc biển số kèm trạng thái. Ô biển số được điền sẵn kết quả đọc khi trạng thái là Đọc được. \\
+\hline
+3 & Người có thẩm quyền & Xem bằng chứng, kiểm tra biển số trong đoạn video, nhập hoặc sửa biển số, nhập ghi chú nếu cần, rồi chọn Xác nhận. \\
+\hline
+4 & Hệ thống & Chuẩn hóa biển số (chữ in hoa, chỉ giữ chữ cái và chữ số) và kiểm tra biển số có từ 5 đến 12 ký tự. \\
+\hline
+5 & Hệ thống & Chuyển trường hợp sang trạng thái Đã xác nhận; lưu biển số, người xác nhận, thời điểm, ghi chú và nguồn của biển số (do hệ thống đọc hay do người kiểm duyệt nhập); ghi một dòng vào lịch sử thao tác. \\
+\hline
+6 & Hệ thống & Thực hiện use case Tra cứu chủ phương tiện với biển số vừa xác nhận và hiển thị kết quả. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+2a & Hệ thống & Kết quả đọc biển số ở trạng thái Chưa chắc chắn: chỉ hiển thị như một gợi ý, ô biển số để trống. \\
+\hline
+2b & Hệ thống & Phương tiện là xe đạp: thông báo xe đạp không có biển số nên chỉ có thể bác bỏ, không cho xác nhận. \\
+\hline
+3a & Hệ thống & Biển số không theo mẫu biển số Việt Nam: hiển thị cảnh báo nhưng vẫn cho xác nhận, vì phương tiện có thể mang biển số nước ngoài. \\
+\hline
+4a & Hệ thống & Biển số rỗng hoặc độ dài không hợp lệ: báo lỗi, trường hợp giữ nguyên trạng thái. \\
+\hline
+5a & Hệ thống & Trường hợp đã được người khác xác nhận hoặc bác bỏ trước đó: báo xung đột, không ghi đè, hiển thị trạng thái hiện tại. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Trường hợp ở trạng thái Đã xác nhận với biển số đã chuẩn hóa. Thao tác được ghi vào lịch sử của trường hợp. \\
+\hline
+\caption{Đặc tả use case Xác nhận vi phạm}\label{tab:uc-xac-nhan}
+\end{longtable}
+
+\subsection{Đặc tả use case Tra cứu chủ phương tiện}
+
+Bảng~\ref{tab:uc-tra-cuu} đặc tả use case Tra cứu chủ phương tiện. Hệ thống chỉ tra cứu bằng biển số đã được người có thẩm quyền xác nhận, không bao giờ bằng kết quả đọc của máy. Khung tiền phạt được xác định theo loại phương tiện trong sổ đăng ký chứ không theo loại phương tiện mà hệ thống phát hiện, vì sổ đăng ký là nguồn có giá trị pháp lý.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC03 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Tra cứu chủ phương tiện \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền, Sổ đăng ký phương tiện \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Đã xác nhận hoặc Đã ra quyết định, và đã có biển số được xác nhận. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Mở trang chi tiết của trường hợp, hoặc vừa xác nhận trường hợp đó. \\
+\hline
+2 & Hệ thống & Gửi biển số đã chuẩn hóa tới sổ đăng ký phương tiện. \\
+\hline
+3 & Sổ đăng ký phương tiện & Trả về phương tiện mang biển số đó cùng chủ phương tiện. \\
+\hline
+4 & Hệ thống & Xác định khung tiền phạt theo loại vi phạm và loại phương tiện trong sổ đăng ký. \\
+\hline
+5 & Hệ thống & Hiển thị thông tin chủ phương tiện (họ và tên, ngày sinh, số định danh, địa chỉ, điện thoại, email), thông tin phương tiện (biển số, loại xe, nhãn hiệu, màu sơn), khung tiền phạt và nút Lập quyết định xử phạt. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1a & Hệ thống & Người dùng là cán bộ nghiệp vụ: không hiển thị thông tin chủ phương tiện; yêu cầu gọi thẳng tới API cũng bị từ chối. \\
+\hline
+2a & Hệ thống & Không kết nối được sổ đăng ký: thông báo không tra cứu được cơ sở dữ liệu đăng ký xe. \\
+\hline
+3a & Hệ thống & Không có phương tiện mang biển số này: hiển thị “Không tìm thấy chủ phương tiện” và không cho lập quyết định. Người có thẩm quyền có thể sửa biển số để hệ thống tra cứu lại, hoặc thu hồi xác nhận. \\
+\hline
+4a & Hệ thống & Loại xe trong sổ đăng ký khác loại xe hệ thống phát hiện: hiển thị cảnh báo, mức phạt vẫn tính theo sổ đăng ký. \\
+\hline
+4b & Hệ thống & Chưa có khung tiền phạt cho loại vi phạm và loại xe này: hiển thị cảnh báo, không cho lập quyết định. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Dữ liệu không thay đổi. Người có thẩm quyền biết chủ phương tiện và khung tiền phạt, hoặc biết cần sửa biển số. \\
+\hline
+\caption{Đặc tả use case Tra cứu chủ phương tiện}\label{tab:uc-tra-cuu}
+\end{longtable}
+
+\subsection{Đặc tả use case Ban hành quyết định xử phạt}
+
+Bảng~\ref{tab:uc-quyet-dinh} đặc tả use case Ban hành quyết định xử phạt. Hệ thống kiểm tra lại mọi điều kiện ngay khi ban hành, thay vì tin vào những gì đã hiển thị trên màn hình, vì trong lúc người có thẩm quyền điền biểu mẫu, trường hợp có thể đã bị người khác thu hồi xác nhận. Số quyết định được cấp tuần tự trong năm, và hai quyết định ban hành cùng lúc không bao giờ nhận cùng một số.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC04 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Ban hành quyết định xử phạt \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Đã xác nhận, tra cứu đã tìm thấy chủ phương tiện và có khung tiền phạt áp dụng. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Chọn Lập quyết định xử phạt trên trang chi tiết của trường hợp. \\
+\hline
+2 & Hệ thống & Hiển thị biểu mẫu gồm người vi phạm, phương tiện, hành vi, thời điểm vi phạm, điều khoản áp dụng và khung tiền phạt; số tiền được điền sẵn bằng mức giữa của khung. \\
+\hline
+3 & Người có thẩm quyền & Kiểm tra thông tin, nhập số tiền phạt và chọn Ban hành quyết định. \\
+\hline
+4 & Hệ thống & Kiểm tra lại: trường hợp vẫn ở trạng thái Đã xác nhận, tra cứu lại tìm thấy chủ phương tiện, và số tiền nằm trong khung tiền phạt. \\
+\hline
+5 & Hệ thống & Cấp số quyết định theo thứ tự trong năm, dạng \textit{số}/QĐ-XPHC; lưu quyết định cùng bản sao thông tin người ban hành, chủ phương tiện, phương tiện, hành vi vi phạm, căn cứ pháp lý và số tiền; chuyển trường hợp sang trạng thái Đã ra quyết định; ghi lịch sử thao tác. \\
+\hline
+6 & Hệ thống & Thông báo đã ban hành quyết định kèm số quyết định. Người có thẩm quyền có thể mở trang quyết định để in hoặc lưu thành tệp PDF. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+4a & Hệ thống & Số tiền nằm ngoài khung tiền phạt: báo lỗi, yêu cầu nhập lại. \\
+\hline
+4b & Hệ thống & Trường hợp không còn ở trạng thái Đã xác nhận, do đã bị thu hồi xác nhận hoặc đã có quyết định do người khác ban hành: báo xung đột, không ban hành. \\
+\hline
+4c & Hệ thống & Không còn tìm thấy chủ phương tiện, hoặc không có khung tiền phạt áp dụng: báo lỗi, không ban hành. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Quyết định được lưu và không thể sửa hay xóa; các thay đổi sau đó của tài khoản hay sổ đăng ký không làm thay đổi quyết định. Trường hợp ở trạng thái Đã ra quyết định. Quyết định được in theo khổ A4 và mang dòng chữ “BẢN DEMO – KHÔNG CÓ GIÁ TRỊ PHÁP LÝ”. \\
+\hline
+\caption{Đặc tả use case Ban hành quyết định xử phạt}\label{tab:uc-quyet-dinh}
+\end{longtable}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}

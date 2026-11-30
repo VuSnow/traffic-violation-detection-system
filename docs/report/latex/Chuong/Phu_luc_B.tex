@@ -1,0 +1,181 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+Phụ lục này đặc tả thêm bốn use case không có đủ chỗ trong mục 2.3: Bác bỏ trường hợp, Sửa biển số và Thu hồi xác nhận thuộc use case Kiểm duyệt trường hợp vi phạm, còn Đăng nhập là điều kiện của mọi use case khác. Các đặc tả dùng cùng cấu trúc với mục 2.3.
+
+\section{Đặc tả use case “Bác bỏ trường hợp”}
+
+Bảng~\ref{tab:uc-bac-bo} đặc tả use case Bác bỏ trường hợp. Lý do bác bỏ là bắt buộc, vì trường hợp bị bác bỏ vẫn được giữ lại để giải trình. Bằng chứng bị xóa ngay khi bác bỏ, vì phương tiện đã được xác định là không vi phạm và hình ảnh của nó không còn lý do để lưu giữ.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC05 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Bác bỏ trường hợp \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Chờ duyệt. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Trên trang chi tiết của trường hợp, sau khi xem bằng chứng, chọn Bác bỏ. \\
+\hline
+2 & Hệ thống & Hiển thị hộp thoại yêu cầu nhập lý do bác bỏ. \\
+\hline
+3 & Người có thẩm quyền & Nhập lý do và chọn Bác bỏ trường hợp. \\
+\hline
+4 & Hệ thống & Kiểm tra lý do không rỗng; chuyển trường hợp sang trạng thái Đã bác bỏ; lưu lý do, người bác bỏ và thời điểm; ghi lịch sử thao tác kèm trạng thái trước đó. \\
+\hline
+5 & Hệ thống & Xóa các tệp bằng chứng của trường hợp (đoạn video, ba ảnh, ảnh biển số) và giữ lại bản ghi của trường hợp. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+3a & Người có thẩm quyền & Đóng hộp thoại mà không bác bỏ: trường hợp giữ nguyên trạng thái. \\
+\hline
+4a & Hệ thống & Lý do rỗng: báo lỗi, yêu cầu nhập lý do. \\
+\hline
+4b & Hệ thống & Trường hợp đã bị bác bỏ hoặc đã có quyết định: báo xung đột, không thay đổi gì. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Trường hợp ở trạng thái Đã bác bỏ, kèm lý do, người bác bỏ và thời điểm. Bằng chứng đã bị xóa. Thao tác được ghi vào lịch sử của trường hợp. \\
+\hline
+\caption{Đặc tả use case Bác bỏ trường hợp}\label{tab:uc-bac-bo}
+\end{longtable}
+
+\section{Đặc tả use case “Sửa biển số”}
+
+Bảng~\ref{tab:uc-sua-bien-so} đặc tả use case Sửa biển số. Use case này thường diễn ra sau khi tra cứu không tìm thấy chủ phương tiện, khi người có thẩm quyền xem lại đoạn video và nhận ra mình đã nhập sai một ký tự. Lịch sử lưu cả biển số trước và sau khi sửa, để biết quyết định cuối cùng dựa trên biển số nào.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC06 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Sửa biển số \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Đã xác nhận và chưa có quyết định. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Trên trang chi tiết của trường hợp, chọn Sửa biển số. \\
+\hline
+2 & Hệ thống & Hiển thị hộp thoại với biển số hiện tại. \\
+\hline
+3 & Người có thẩm quyền & Nhập biển số mới và chọn Lưu và tra cứu lại. \\
+\hline
+4 & Hệ thống & Chuẩn hóa biển số và kiểm tra biển số có từ 5 đến 12 ký tự. \\
+\hline
+5 & Hệ thống & Cập nhật biển số và nguồn của biển số; ghi lịch sử thao tác với biển số trước và sau khi sửa. \\
+\hline
+6 & Hệ thống & Thực hiện use case Tra cứu chủ phương tiện với biển số mới và hiển thị kết quả. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+3a & Hệ thống & Biển số mới không theo mẫu biển số Việt Nam: hiển thị cảnh báo nhưng vẫn cho lưu. \\
+\hline
+4a & Hệ thống & Biển số rỗng hoặc độ dài không hợp lệ: báo lỗi, biển số cũ được giữ nguyên. \\
+\hline
+5a & Hệ thống & Trường hợp không còn ở trạng thái Đã xác nhận, do đã có quyết định hoặc đã bị thu hồi xác nhận: báo xung đột, không thay đổi gì. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Trường hợp mang biển số mới đã chuẩn hóa. Lịch sử ghi cả biển số cũ và biển số mới. Kết quả tra cứu chủ phương tiện được cập nhật theo biển số mới. \\
+\hline
+\caption{Đặc tả use case Sửa biển số}\label{tab:uc-sua-bien-so}
+\end{longtable}
+
+\section{Đặc tả use case “Thu hồi xác nhận”}
+
+Bảng~\ref{tab:uc-thu-hoi} đặc tả use case Thu hồi xác nhận. Use case này dành cho hai tình huống: trường hợp đã được xác nhận nhầm, và biển số không bao giờ tìm thấy trong sổ đăng ký. Nếu không có use case này, các trường hợp như vậy sẽ nằm mãi ở trạng thái Đã xác nhận. Khi thu hồi, trường hợp chuyển sang trạng thái Đã bác bỏ, còn lịch sử giữ lại cả thao tác xác nhận lẫn thao tác thu hồi.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC07 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Thu hồi xác nhận \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người có thẩm quyền \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Người có thẩm quyền đã đăng nhập. Trường hợp vi phạm ở trạng thái Đã xác nhận và chưa có quyết định. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người có thẩm quyền & Trên trang chi tiết của trường hợp, chọn Thu hồi xác nhận. \\
+\hline
+2 & Hệ thống & Hiển thị hộp thoại giải thích rằng thao tác dùng khi đã xác nhận nhầm hoặc không tìm được chủ phương tiện, rằng trường hợp sẽ chuyển sang bị bác bỏ và bằng chứng sẽ bị xóa, và yêu cầu nhập lý do. \\
+\hline
+3 & Người có thẩm quyền & Nhập lý do và chọn Thu hồi. \\
+\hline
+4 & Hệ thống & Kiểm tra lý do không rỗng; chuyển trường hợp sang trạng thái Đã bác bỏ; lưu lý do, người thực hiện và thời điểm; ghi lịch sử thao tác kèm trạng thái trước đó là Đã xác nhận. \\
+\hline
+5 & Hệ thống & Xóa các tệp bằng chứng của trường hợp và giữ lại bản ghi của trường hợp. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+3a & Người có thẩm quyền & Đóng hộp thoại mà không thu hồi: trường hợp giữ nguyên trạng thái. \\
+\hline
+4a & Hệ thống & Lý do rỗng: báo lỗi, yêu cầu nhập lý do. \\
+\hline
+4b & Hệ thống & Trường hợp đã có quyết định hoặc đã bị bác bỏ: báo xung đột, không thay đổi gì. Một quyết định đã ban hành không thể bị thu hồi qua use case này. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Trường hợp ở trạng thái Đã bác bỏ. Bằng chứng đã bị xóa. Lịch sử của trường hợp giữ cả thao tác xác nhận và thao tác thu hồi. \\
+\hline
+\caption{Đặc tả use case Thu hồi xác nhận}\label{tab:uc-thu-hoi}
+\end{longtable}
+
+\section{Đặc tả use case “Đăng nhập”}
+
+Bảng~\ref{tab:uc-dang-nhap} đặc tả use case Đăng nhập. Hệ thống không có chức năng tự đăng ký: tài khoản được tạo bằng công cụ quản trị, vì chỉ cán bộ của đơn vị mới được dùng hệ thống. Mật khẩu chỉ được lưu dưới dạng băm, và vai trò gắn với phiên đăng nhập được kiểm tra ở API cho mọi yêu cầu, không chỉ trên giao diện.
+
+\begin{longtable}{|p{1.0cm}|>{\raggedright\arraybackslash}p{2.8cm}|p{9.6cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{Mã use case}} & UC08 \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tên use case}} & Đăng nhập \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tác nhân}} & Người dùng (Cán bộ nghiệp vụ, Người có thẩm quyền) \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Tiền điều kiện}} & Tài khoản của người dùng đã được tạo bằng công cụ quản trị, kèm họ tên, chức danh, đơn vị và vai trò. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện chính}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+1 & Người dùng & Mở ứng dụng web. \\
+\hline
+2 & Hệ thống & Không có phiên đăng nhập còn hiệu lực: hiển thị trang Đăng nhập. \\
+\hline
+3 & Người dùng & Nhập tên đăng nhập và mật khẩu, chọn Đăng nhập. \\
+\hline
+4 & Hệ thống & So mật khẩu với bản băm Argon2 đã lưu của tài khoản. \\
+\hline
+5 & Hệ thống & Tạo phiên đăng nhập có hiệu lực 8 giờ, chỉ lưu bản băm của mã phiên, và gửi mã phiên cho trình duyệt trong một cookie mà mã JavaScript không đọc được và không được gửi kèm yêu cầu từ trang web khác. \\
+\hline
+6 & Hệ thống & Chuyển tới trang người dùng định mở, hoặc trang Tổng quan; hiển thị họ tên, chức danh và menu theo vai trò. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{Luồng sự kiện thay thế}} \\
+\hline
+\textbf{STT} & \textbf{Thực hiện bởi} & \textbf{Hành động} \\
+\hline
+3a & Hệ thống & Bỏ trống tên đăng nhập hoặc mật khẩu: yêu cầu nhập đủ. \\
+\hline
+4a & Hệ thống & Sai tên đăng nhập hoặc mật khẩu: thông báo “Sai tên đăng nhập hoặc mật khẩu”, không tạo phiên. \\
+\hline
+6a & Hệ thống & Phiên hết hạn trong khi đang dùng: các yêu cầu tiếp theo bị từ chối, giao diện thông báo “Phiên đăng nhập đã hết hạn, hãy đăng nhập lại”. \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Hậu điều kiện}} & Người dùng có một phiên đăng nhập còn hiệu lực, và chỉ thấy, chỉ thực hiện được các chức năng của vai trò mình. \\
+\hline
+\caption{Đặc tả use case Đăng nhập}\label{tab:uc-dang-nhap}
+\end{longtable}
+
+\end{document}

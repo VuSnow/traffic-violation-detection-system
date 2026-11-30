@@ -1,0 +1,31 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  subgraph CLIENT["Máy người dùng"]
+    WEB["Ứng dụng web<br/>React, Ant Design"]
+  end
+  CAM["Thiết bị camera<br/>(giả lập)"]
+  subgraph SERVER["Máy chủ có GPU NVIDIA L40S"]
+    subgraph KD["Hệ thống kiểm duyệt"]
+      API["API kiểm duyệt<br/>FastAPI"]
+      WK["Tiến trình xử lý nền<br/>(worker)"]
+      DB[("PostgreSQL<br/>lược đồ review, registry")]
+      FS[("Kho tệp<br/>video gốc, bằng chứng")]
+    end
+    subgraph DV["Dịch vụ phát hiện vi phạm (container Docker)"]
+      SAPI["API dịch vụ<br/>FastAPI"]
+      Q[("Hàng đợi công việc<br/>SQLite")]
+      PL["Đường ống xử lý<br/>phát hiện, theo vết, luật,<br/>biển số, bằng chứng"]
+      JF[("Thư mục của từng<br/>công việc")]
+    end
+  end
+  WEB -->|"HTTP /api"| API
+  CAM -->|"gửi video kèm khóa thiết bị"| API
+  API --> DB
+  API --> FS
+  WK --> DB
+  WK --> FS
+  WK -->|"REST: gửi video, theo dõi,<br/>lấy bản ghi và tệp"| SAPI
+  SAPI --> Q
+  SAPI --> JF
+  PL --> Q
+  PL --> JF

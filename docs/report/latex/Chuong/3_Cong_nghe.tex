@@ -1,0 +1,81 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+Chương 2 đã xác định các chức năng hệ thống cần có. Chương này trình bày nền tảng lý thuyết và công nghệ dùng để hiện thực các chức năng đó. Bốn mục đầu đi theo thứ tự xử lý của dịch vụ phát hiện vi phạm: phát hiện phương tiện trong từng khung hình (mục 3.1), theo vết phương tiện qua các khung hình (mục 3.2), xác định vi phạm từ quỹ đạo (mục 3.3) và nhận dạng biển số (mục 3.4). Mục 3.5 trình bày các công nghệ xây dựng dịch vụ và ứng dụng kiểm duyệt. Với mỗi vấn đề, chương nêu các phương án có thể dùng và lý do lựa chọn.
+
+\section{Phát hiện đối tượng}
+
+Phát hiện đối tượng là bài toán tìm mọi đối tượng thuộc các lớp quan tâm trong một ảnh, mỗi đối tượng được biểu diễn bằng một hộp bao, nhãn lớp và độ tin cậy. Mức độ trùng khớp giữa hai hộp được đo bằng tỷ số giao trên hợp (IoU), là diện tích phần giao chia cho diện tích phần hợp của hai hộp. Bộ phát hiện thường sinh ra nhiều hộp chồng lên nhau cho cùng một đối tượng, nên bước triệt tiêu không cực đại (NMS) giữ lại hộp có độ tin cậy cao nhất và loại các hộp có IoU với nó vượt một ngưỡng. Trong hệ thống, đây là khâu đầu tiên của chức năng phát hiện vi phạm: mọi luật đều cần biết vị trí của từng phương tiện trong từng khung hình.
+
+Có ba họ bộ phát hiện chính. Bộ phát hiện hai giai đoạn như Faster R-CNN \cite{ren2015fasterrcnn} trước hết đề xuất các vùng có thể chứa đối tượng, sau đó phân loại và tinh chỉnh từng vùng; cách này chính xác nhưng chậm. Bộ phát hiện một giai đoạn như YOLO \cite{redmon2016yolo} dự đoán hộp bao và lớp trực tiếp trên lưới đặc trưng của toàn ảnh trong một lần lan truyền, nên đạt tốc độ thời gian thực. Họ thứ ba dùng kiến trúc Transformer: DETR \cite{carion2020detr} coi phát hiện là bài toán dự đoán tập hợp và không cần NMS, còn RT-DETR \cite{zhao2024rtdetr} đưa hướng này về tốc độ thời gian thực.
+
+Đồ án chọn YOLO26 \cite{ultralytics_yolo26}, thế hệ mới nhất của họ YOLO do Ultralytics phát triển, với trọng số huấn luyện sẵn trên tập COCO \cite{lin2014coco}. Tập COCO đã có sẵn các lớp ô tô, xe máy, xe buýt, xe tải, xe đạp và đèn giao thông, nên hệ thống không cần huấn luyện lại. Các mô hình YOLO11 và YOLO26 ở ba kích thước nhỏ, vừa và lớn, với hai kích thước ảnh đầu vào 640 và 1280 điểm ảnh, đã được so sánh trên cùng một video. Kích thước ảnh đầu vào ảnh hưởng nhiều hơn kích thước mô hình: ở 1280 điểm ảnh, mọi mô hình đều phát hiện được nhiều xe máy hơn hẳn so với ở 640 điểm ảnh, vì phần lớn phương tiện chỉ chiếm một vùng nhỏ trong khung hình 1080p. Mô hình cỡ vừa ở 1280 điểm ảnh cho số phát hiện tương đương mô hình lớn mà vẫn để dư năng lực GPU cho các khâu sau, nên được chọn. Việc so sánh chỉ giới hạn trong họ YOLO; các họ còn lại được để cho hướng phát triển.
+
+\section{Theo vết nhiều đối tượng}
+
+Bộ phát hiện xử lý từng khung hình độc lập, nên không biết chiếc xe ở khung hình này chính là chiếc xe ở khung hình sau. Theo vết nhiều đối tượng gán cho mỗi phương tiện một định danh ổn định qua các khung hình, tạo ra quỹ đạo mà các luật vi phạm cần đến. Hướng tiếp cận phổ biến là theo vết dựa trên phát hiện: ở mỗi khung hình, các hộp phát hiện mới được ghép với các quỹ đạo đang có.
+
+SORT \cite{bewley2016sort} là thuật toán nền tảng của hướng này. Mỗi quỹ đạo được dự đoán sang khung hình tiếp theo bằng bộ lọc Kalman \cite{kalman1960} với giả định vận tốc không đổi, rồi các dự đoán được ghép với các hộp phát hiện bằng thuật toán Hungary \cite{kuhn1955hungarian}, với chi phí dựa trên IoU. ByteTrack \cite{zhang2022bytetrack} bổ sung lần ghép thứ hai cho các hộp có độ tin cậy thấp, vốn thường là phương tiện bị che khuất một phần, thay vì loại bỏ chúng. OC-SORT \cite{cao2023ocsort} xử lý trường hợp đối tượng bị che lâu: khi một quỹ đạo được tìm lại, thuật toán dựng lại đoạn bị mất từ các quan sát thực thay vì tin vào dự đoán của bộ lọc Kalman, và thêm vào chi phí ghép thành phần nhất quán về hướng chuyển động. BoT-SORT \cite{aharon2022botsort} bù chuyển động của camera và dùng đặc trưng ngoại hình để nhận lại đối tượng.
+
+Ba thuật toán ByteTrack, OC-SORT và BoT-SORT đã được so sánh trên cùng các hộp phát hiện của một video đường phố đông xe máy, qua thư viện BoxMOT \cite{boxmot}. Vì video không có nhãn chuẩn, việc so sánh dùng các chỉ số gián tiếp: tỷ lệ phát hiện được gắn vào quỹ đạo, độ dài quỹ đạo, số quỹ đạo quá ngắn và số lần nghi đổi định danh. Hai kết luận rút ra là: các hộp có độ tin cậy thấp là cần thiết trong cảnh xe máy dày đặc, và OC-SORT kết hợp lần ghép thứ hai của ByteTrack tốt nhất trên mọi chỉ số, nên được chọn. BoT-SORT không cải thiện kết quả trên video này. Khi đánh giá trên dữ liệu có nhãn chuẩn, đồ án dùng hai chỉ số phổ biến: MOTA \cite{bernardin2008clear}, gộp số lần bỏ sót, phát hiện sai và đổi định danh, và IDF1 \cite{ristani2016idf1}, đo mức độ mỗi đối tượng giữ đúng một định danh trong suốt video.
+
+\section{Xác định vi phạm từ quỹ đạo}
+
+Mục 1.2 đã nêu hai hướng xác định vi phạm: học trực tiếp hành vi vi phạm từ video, hoặc áp luật tường minh lên quỹ đạo. Đồ án chọn hướng thứ hai vì không có tập video vi phạm có gán nhãn để huấn luyện, và vì mỗi kết luận cần chỉ ra được lý do cho người kiểm duyệt. Hướng này cần ba thành phần: cấu hình hình học của cảnh, cách bù chuyển động của camera và cách đọc trạng thái đèn tín hiệu.
+
+\textbf{Cấu hình cảnh.} Mỗi camera có một tệp cấu hình mô tả hình học của cảnh trên một khung hình tham chiếu. Với luật vượt đèn đỏ, tệp mô tả vạch dừng dưới dạng đường gấp khúc, các làn đường cùng hướng đi của chúng, và vị trí các đèn tín hiệu điều khiển từng làn. Với luật đi ngược chiều, tệp mô tả các vùng đường, mỗi vùng có một hướng được phép; vì các làn đường hội tụ về điểm tụ trong ảnh, hướng được phép được cho theo điểm tụ chứ không theo trục ảnh. Cấu hình được khai báo thủ công; việc tự động phát hiện vạch dừng được để cho hướng phát triển.
+
+\textbf{Bù chuyển động camera.} Khi camera bị rung hoặc trôi, vạch dừng không còn nằm ở vị trí đã khai báo. Hệ thống tìm các điểm đặc trưng ORB \cite{rublee2011orb} trên mỗi khung hình, sau khi che các vùng có phương tiện vì điểm đặc trưng trên xe chuyển động theo dòng xe chứ không theo camera, rồi ghép chúng với điểm đặc trưng của khung hình tham chiếu. Từ các cặp điểm ghép được, phép biến đổi đồng dạng (tịnh tiến, quay và co giãn đều) được ước lượng bằng RANSAC \cite{fischler1981ransac} để loại các cặp ghép sai. Phép biến đổi đồng dạng được chọn thay cho phép biến đổi phối cảnh: trên video thử nghiệm, gần như mọi cặp điểm ghép nằm ở nửa trên ảnh, nên phép biến đổi phối cảnh ngoại suy kém xuống mặt đường, với sai số dư lớn nhất 17 và 92 điểm ảnh, so với 2,2 điểm ảnh của phép biến đổi đồng dạng. Mỗi khung hình được ghép thẳng với khung hình tham chiếu, nên sai số không tích lũy theo thời gian. Bước này tốn khoảng 0,2 giây cho một khung hình 1080p trên CPU, nên chỉ chạy với camera được khai báo là có chuyển động.
+
+\textbf{Đọc trạng thái đèn tín hiệu.} Trạng thái đèn được đọc từ chính hình ảnh, tại vị trí đã khai báo của từng đèn. Ảnh được chuyển sang không gian màu HSV \cite{smith1978hsv}, trong đó sắc độ tách khỏi độ sáng, rồi hệ thống đếm số điểm ảnh sáng mang màu đỏ, vàng hoặc xanh: ban ngày đếm tại vị trí từng bóng đèn, ban đêm đếm trong vùng quầng sáng quanh cả cụm đèn. Trạng thái của mỗi khung hình được làm mượt bằng biểu quyết đa số trên một cửa sổ bảy khung hình để loại hiện tượng nhấp nháy. Khi không đọc được đèn, hoặc các đèn cùng điều khiển một làn cho kết quả mâu thuẫn, trạng thái là không xác định, và mọi trường hợp vượt vạch khi đó đều được coi là không đánh giá được chứ không phải vi phạm.
+
+\textbf{Luật vi phạm.} Luật vượt đèn đỏ xét thời điểm phương tiện vượt qua vạch dừng, đo tại vị trí bánh trước, ước lượng bằng một điểm phía trên đáy hộp bao. Một lần vượt vạch chỉ là trường hợp nghi vi phạm khi đèn của làn đó đọc được và đang đỏ tại thời điểm vượt, phương tiện tiếp tục đi qua vạch chứ không dừng trên vạch, phương tiện không rẽ phải, và hộp bao không chạm mép ảnh. Luật đi ngược chiều xét chuyển động ròng của phương tiện trong một cửa sổ hai giây: phương tiện bị nghi vi phạm khi chuyển động ngược hướng được phép của vùng đường một quãng đủ dài so với kích thước của chính nó, và được quan sát trong phần lớn cửa sổ đó. Cả hai luật tuân theo cùng một nguyên tắc: khi thiếu thông tin, kết luận là không đánh giá được, không bao giờ là vi phạm. Các thông số mà mỗi luật đọc từ cấu hình camera và logic chi tiết của hai luật được trình bày ở Phụ lục A.
+
+\section{Nhận dạng biển số}
+
+Nhận dạng biển số gồm hai bước: phát hiện vùng biển số trong ảnh, rồi nhận dạng chuỗi ký tự trên vùng đó. Bước phát hiện dùng một mô hình YOLOv9 \cite{wang2024yolov9} cỡ nhỏ đã được huấn luyện riêng cho biển số, do thư viện open-image-models \cite{openimagemodels} cung cấp. Bước nhận dạng dùng thư viện fast-plate-ocr \cite{fastplateocr} với mô hình theo kiến trúc Compact Convolutional Transformer \cite{hassani2021cct}, kết hợp lớp tích chập để trích đặc trưng và khối Transformer để học quan hệ giữa các vùng ảnh. Mô hình có một đầu phân loại cho mỗi vị trí ký tự, biển số ngắn hơn được đệm bằng một ký tự đệm, nên đọc cả biển số trong một lần mà không cần tách từng ký tự. Cả hai mô hình chạy bằng ONNX Runtime \cite{onnxruntime} trong một tiến trình riêng, vì khi chạy chung tiến trình với PyTorch, chúng làm thay đổi kết quả của bộ phát hiện phương tiện.
+
+Một khung hình không đủ để tin vào kết quả đọc, vì mô hình có thể rất tự tin vào một chuỗi sai. Vì vậy, với mỗi phương tiện, hệ thống chọn tối đa 12 khung hình mà phương tiện hiện lớn nhất, cách nhau đủ xa để không gần như trùng nhau, đọc biển số trên từng khung hình, loại các lần đọc có ký tự kém chắc chắn, rồi cho các lần đọc biểu quyết. Kết quả cuối cùng mang một trong bốn trạng thái: đọc được khi đủ nhiều khung hình thống nhất một chuỗi, chưa chắc chắn khi có chuỗi nhưng quá ít khung hình thống nhất, không đọc được khi tìm thấy biển số nhưng không có lần đọc dùng được, và không tìm thấy biển số.
+
+Các phương án thay thế gồm bộ nhận dạng ký tự đa dụng như Tesseract \cite{smith2007tesseract}, thư viện nhận dạng biển số OpenALPR \cite{openalpr} và dịch vụ thương mại Plate Recognizer \cite{platerecognizer}. Bộ nhận dạng đa dụng được thiết kế cho văn bản thông thường và không tận dụng cấu trúc của biển số; dịch vụ thương mại đòi hỏi gửi hình ảnh ra ngoài hoặc trả phí. Hai thư viện được chọn nhẹ, chạy hoàn toàn tại chỗ, được huấn luyện riêng cho biển số và có giấy phép mã nguồn MIT.
+
+\section{Công nghệ xây dựng dịch vụ và ứng dụng}
+
+Toàn bộ phần xử lý được viết bằng Python, ngôn ngữ của các thư viện học sâu và thị giác máy tính được dùng, trong đó OpenCV \cite{bradski2000opencv} đảm nhận việc đọc, ghi video và các phép xử lý ảnh. Bảng~\ref{tab:cong-nghe} tóm tắt các công nghệ được chọn cho từng yêu cầu của hệ thống, cùng các phương án thay thế đã cân nhắc.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}p{2.8cm}|>{\raggedright\arraybackslash}p{4.2cm}|}
+\hline
+\textbf{Yêu cầu} & \textbf{Công nghệ chọn} & \textbf{Phương án thay thế} & \textbf{Lý do chọn} \\
+\hline
+API của dịch vụ phát hiện và của ứng dụng kiểm duyệt & FastAPI & Flask, Django & Kiểm tra dữ liệu theo kiểu, tự sinh đặc tả OpenAPI \\
+\hline
+Hàng đợi công việc của dịch vụ phát hiện & SQLite & RabbitMQ, Redis & Chỉ một công việc chạy một lúc; không cần thêm máy chủ hàng đợi \\
+\hline
+Cơ sở dữ liệu của ứng dụng kiểm duyệt & PostgreSQL, SQLAlchemy, Alembic & MySQL, MongoDB & Giao dịch, khóa tư vấn để cấp số quyết định, kiểu JSONB \\
+\hline
+Lưu mật khẩu và phiên đăng nhập & Argon2, phiên lưu ở máy chủ trong cookie & JWT & Thu hồi được phiên; cookie không đọc được từ JavaScript \\
+\hline
+Giao diện người dùng & React, TypeScript, Ant Design, TanStack Query & Trang dựng ở máy chủ, Vue, ứng dụng WPF & Tách biệt với API; thành phần giao diện quản trị sẵn có \\
+\hline
+Triển khai dịch vụ phát hiện & Docker trên máy chủ GPU NVIDIA L40S & Cài trực tiếp trên máy chủ & Môi trường đóng gói, tái lập được \\
+\hline
+\end{tabular}
+\caption{Các công nghệ được chọn cho từng yêu cầu}
+\label{tab:cong-nghe}
+\end{table}
+
+\textbf{API.} Cả dịch vụ phát hiện và ứng dụng kiểm duyệt cung cấp API theo kiến trúc REST, xây dựng bằng FastAPI \cite{fastapi}. FastAPI kiểm tra dữ liệu vào và ra theo khai báo kiểu, và tự sinh đặc tả theo chuẩn OpenAPI \cite{openapi}. Đặc tả này được dùng làm hợp đồng giữa giao diện và API: giao diện sinh kiểu dữ liệu TypeScript từ đó, và một bài kiểm thử so đặc tả do FastAPI sinh ra với hợp đồng để phát hiện sai lệch sớm. Flask cần thêm thư viện cho cả hai việc này, còn Django kèm nhiều thành phần mà hệ thống không dùng.
+
+\textbf{Hàng đợi và cơ sở dữ liệu.} Dịch vụ phát hiện chạy lần lượt từng video trên GPU, nên trạng thái các công việc chỉ cần một bảng SQLite \cite{sqlite} để còn tồn tại sau khi dịch vụ khởi động lại; một hệ thống hàng đợi riêng như RabbitMQ hay Redis là không cần thiết ở quy mô này. Ứng dụng kiểm duyệt dùng PostgreSQL \cite{postgresql} vì ba tính năng mà nghiệp vụ cần: giao dịch, để mỗi thao tác kiểm duyệt chỉ thành công khi trường hợp còn ở trạng thái mong đợi; khóa tư vấn, để hai quyết định ban hành cùng lúc không nhận cùng một số; và kiểu JSONB, để lưu nguyên bản ghi do dịch vụ phát hiện trả về. Sổ đăng ký phương tiện mô phỏng nằm trong một lược đồ riêng của cùng cơ sở dữ liệu. Lớp truy cập dữ liệu dùng SQLAlchemy, còn lược đồ được quản lý phiên bản bằng Alembic.
+
+\textbf{Bảo mật.} Mật khẩu được băm bằng Argon2 \cite{rfc9106argon2}, hàm băm tốn bộ nhớ được thiết kế để chống dò mật khẩu bằng phần cứng chuyên dụng. Phiên đăng nhập được lưu ở máy chủ và gửi cho trình duyệt trong một cookie có thuộc tính HttpOnly và SameSite=Strict, thay vì dùng mã JWT, vì phiên lưu ở máy chủ có thể thu hồi ngay và không cần quản lý khóa ký.
+
+\textbf{Giao diện.} Giao diện là ứng dụng web một trang viết bằng React \cite{react} và TypeScript, dùng bộ thành phần Ant Design \cite{antd} với ngôn ngữ tiếng Việt và thư viện TanStack Query \cite{tanstackquery} để quản lý dữ liệu lấy từ API, kể cả việc cập nhật định kỳ tiến độ xử lý video. Phương án dựng trang ở máy chủ bằng mẫu HTML ít công sức hơn nhưng gắn giao diện với API trong cùng một mã nguồn. Ứng dụng WPF có sẵn từ trước chỉ chạy trên Windows và phần lớn mới là bố cục tĩnh, nên không được dùng tiếp.
+
+\textbf{Triển khai.} Dịch vụ phát hiện được đóng gói thành một container Docker \cite{docker} chạy trên máy chủ có GPU NVIDIA L40S, chỉ mở cổng trong máy chủ; ứng dụng kiểm duyệt gọi dịch vụ qua API này.
+
+Chương này đã trình bày các kỹ thuật và công nghệ được dùng cho từng khâu của hệ thống: YOLO26 để phát hiện phương tiện, OC-SORT kết hợp lần ghép của ByteTrack để theo vết, luật tường minh cùng bù chuyển động camera và đọc màu đèn tín hiệu để xác định vi phạm, YOLOv9 và Compact Convolutional Transformer với cơ chế biểu quyết để đọc biển số, cùng FastAPI, PostgreSQL và React để xây dựng dịch vụ và ứng dụng kiểm duyệt. Chương 4 trình bày cách các thành phần này được thiết kế, ghép lại và triển khai thành hệ thống hoàn chỉnh.
+
+\end{document}

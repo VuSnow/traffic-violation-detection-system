@@ -1,0 +1,18 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Quỹ đạo của một phương tiện"] --> B{"Vượt vạch dừng?<br/>thấy trực tiếp, hoặc ước lượng khi bị che"}
+  B -->|không| N1["Không có bản ghi"]
+  B -->|có| C{"Hộp bao chạm mép ảnh?"}
+  C -->|có| V1["Không đánh giá được: chạm mép"]
+  C -->|không| D{"Vượt ở đoạn vạch<br/>nhìn thấy được?"}
+  D -->|không| V2["Không đánh giá được: vạch bị che"]
+  D -->|có| E{"Đèn của làn lúc vượt vạch?"}
+  E -->|"không đọc được hoặc mâu thuẫn"| V3["Không đánh giá được: đèn"]
+  E -->|"xanh hoặc vàng"| V4["Không vi phạm"]
+  E -->|đỏ| F{"Rẽ phải?"}
+  F -->|có| V5["Rẽ phải khi đèn đỏ, không gắn cờ"]
+  F -->|không| G{"Đi hẳn qua vạch?"}
+  G -->|có| V6["TRƯỜNG HỢP NGHI VI PHẠM<br/>chờ người có thẩm quyền duyệt"]
+  G -->|không| H{"Còn đủ khung hình<br/>để biết xe đã dừng?"}
+  H -->|không| V7["Không đánh giá được: quỹ đạo kết thúc"]
+  H -->|có| V8["Dừng trên vạch, không vi phạm"]

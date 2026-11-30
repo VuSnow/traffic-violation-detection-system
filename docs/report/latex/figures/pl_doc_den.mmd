@@ -1,0 +1,21 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  F["Khung hình t"] --> H["Mỗi cụm đèn của nhóm đi thẳng hoặc rẽ trái"]
+  H --> K{"Cách đọc của camera"}
+  K -->|"lamps, ban ngày"| LP["Ô vuông quanh từng bóng đỏ, vàng, xanh:<br/>đếm điểm ảnh sáng đúng màu của bóng đó"]
+  K -->|"glow, ban đêm"| GW{"Độ bão hòa trung bình<br/>trong khung bao dưới 8?"}
+  GW -->|có| UN1["Không xác định: ảnh đen trắng"]
+  GW -->|không| GC["Đếm điểm ảnh sáng<br/>theo dải màu đỏ, vàng, xanh"]
+  LP --> W{"Màu nhiều điểm nhất đủ số điểm tối thiểu<br/>và gấp đôi tổng các màu còn lại?"}
+  GC --> W
+  W -->|có| ST["Cụm đèn: màu đó"]
+  W -->|không| UN2["Cụm đèn: không xác định"]
+  ST --> G{"Gộp các cụm của cùng nhóm"}
+  UN1 --> G
+  UN2 --> G
+  G -->|"không cụm nào đọc được"| GU["Nhóm: không xác định"]
+  G -->|"các cụm đọc được cùng một màu"| GS["Nhóm: màu đó"]
+  G -->|"các cụm đọc được khác màu"| GX["Nhóm: mâu thuẫn"]
+  GU --> SM["Sau cả video: biểu quyết đa số<br/>trên cửa sổ 7 khung hình quanh mỗi khung"]
+  GS --> SM
+  GX --> SM

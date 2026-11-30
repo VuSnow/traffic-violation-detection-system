@@ -1,0 +1,22 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  subgraph LAP["Máy tính của người dùng"]
+    BR["Trình duyệt web"]
+    VITE["Máy chủ web Vite<br/>cổng 5173, chuyển tiếp /api"]
+  end
+  subgraph SRV["Máy chủ ai_server_2: Ubuntu 22.04, GPU NVIDIA L40S 46 GB, 4 lõi CPU, 30 GB RAM"]
+    APIP["Tiến trình uvicorn<br/>API kiểm duyệt, 127.0.0.1:8051"]
+    WKP["Tiến trình worker<br/>kiểm duyệt"]
+    PG[("Container PostgreSQL 16<br/>127.0.0.1:55432")]
+    TVD["Container tvd-service<br/>dùng GPU, 127.0.0.1:8040"]
+    RS[("Kho tệp kiểm duyệt")]
+    TS[("Thư mục công việc<br/>của dịch vụ, giữ 7 ngày")]
+  end
+  BR --> VITE
+  VITE -->|"tunnel SSH qua VPN"| APIP
+  APIP --> PG
+  APIP --> RS
+  WKP --> PG
+  WKP --> RS
+  WKP -->|"HTTP"| TVD
+  TVD --> TS

@@ -238,3 +238,10 @@ data/*
 
 # The review app: real plates and passwords stay on this machine
 review/local/
+frontend/node_modules/
+
+# Screenshots for the report show real plates of the test footage: they stay on this machine
+docs/report/**/figures/*.png
+# LaTeX builds of the report embed those screenshots
+docs/report/**/build/
+docs/report/**/build_log.txt

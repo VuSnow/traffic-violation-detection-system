@@ -1,0 +1,34 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  S((Bắt đầu))
+  A1["<b>Thiết bị camera hoặc Người có thẩm quyền</b><br/>Gửi đoạn video kèm mã camera<br/>và thời điểm bắt đầu ghi"]
+  A2["<b>Hệ thống kiểm duyệt</b><br/>Kiểm tra camera, lưu video,<br/>ghi nhận trạng thái “đã nhận”"]
+  A3["<b>Hệ thống kiểm duyệt</b><br/>Gửi video sang dịch vụ phát hiện"]
+  A4["<b>Dịch vụ phát hiện vi phạm</b><br/>Phát hiện và theo vết phương tiện"]
+  A5["<b>Dịch vụ phát hiện vi phạm</b><br/>Áp dụng các luật vi phạm<br/>theo cấu hình của camera"]
+  A6["<b>Dịch vụ phát hiện vi phạm</b><br/>Trích xuất bằng chứng, đọc biển số"]
+  A7["<b>Hệ thống kiểm duyệt</b><br/>Nhập kết quả thành các trường hợp<br/>ở trạng thái “chờ duyệt”"]
+  A8["<b>Người có thẩm quyền</b><br/>Xem bằng chứng, lý do và các cảnh báo"]
+  D1{"Có vi phạm?"}
+  A9["<b>Người có thẩm quyền</b><br/>Bác bỏ, nhập lý do"]
+  A10["<b>Hệ thống kiểm duyệt</b><br/>Lưu vết thao tác, xóa bằng chứng"]
+  A11["<b>Người có thẩm quyền</b><br/>Xác nhận vi phạm,<br/>nhập hoặc sửa biển số"]
+  A12["<b>Hệ thống kiểm duyệt</b><br/>Tra cứu chủ phương tiện<br/>trong sổ đăng ký"]
+  D2{"Tìm thấy chủ<br/>phương tiện?"}
+  D3{"Xác định được<br/>biển số đúng?"}
+  A13["<b>Người có thẩm quyền</b><br/>Sửa biển số"]
+  A17["<b>Người có thẩm quyền</b><br/>Thu hồi xác nhận, nhập lý do"]
+  A14["<b>Người có thẩm quyền</b><br/>Lập quyết định, nhập số tiền<br/>trong khung tiền phạt"]
+  A15["<b>Hệ thống kiểm duyệt</b><br/>Cấp số quyết định,<br/>lưu bản sao thông tin"]
+  A16["<b>Người có thẩm quyền</b><br/>In quyết định"]
+  E1(((Kết thúc)))
+  E2(((Kết thúc)))
+  E3(((Kết thúc)))
+
+  S --> A1 --> A2 --> A3 --> A4 --> A5 --> A6 --> A7 --> A8 --> D1
+  D1 -->|không| A9 --> A10 --> E1
+  D1 -->|có| A11 --> A12 --> D2
+  D2 -->|không| D3
+  D3 -->|có| A13 --> A12
+  D3 -->|không| A17 --> E3
+  D2 -->|có| A14 --> A15 --> A16 --> E2

@@ -1,0 +1,29 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  ND["👤 Người dùng"]
+  CB["👤 Cán bộ nghiệp vụ"]
+  TQ["👤 Người có thẩm quyền"]
+  CAM["👤 Thiết bị camera"]
+  SDK["«hệ thống»<br/>Sổ đăng ký phương tiện"]
+
+  CB -->|kế thừa| ND
+  TQ -->|kế thừa| ND
+
+  subgraph HT["Hệ thống hỗ trợ phát hiện và xử lý vi phạm giao thông"]
+    UC1([Đăng nhập])
+    UC2([Xem tổng quan])
+    UC3([Xem danh sách camera])
+    UC4([Quản lý video])
+    UC5([Kiểm duyệt trường hợp vi phạm])
+    UC6([Quản lý quyết định xử phạt])
+  end
+
+  ND --- UC1
+  ND --- UC2
+  ND --- UC3
+  ND --- UC4
+  ND --- UC5
+  TQ --- UC6
+  CAM --- UC4
+  UC5 --- SDK
+  UC6 --- SDK

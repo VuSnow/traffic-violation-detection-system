@@ -1,0 +1,121 @@
+%%{init: {"theme": "neutral"}}%%
+erDiagram
+  users ||--o{ sessions : "có"
+  users ||--o{ segments : "gửi"
+  users ||--o{ cases : "duyệt"
+  users ||--o{ case_events : "thực hiện"
+  users ||--o{ decisions : "ban hành"
+  cameras ||--o{ segments : "ghi"
+  segments ||--o{ cases : "sinh ra"
+  cases ||--o{ case_events : "lưu vết"
+  cases ||--o| decisions : "kết thúc bằng"
+  fine_rules ||--o{ decisions : "áp dụng"
+  owners ||--o{ vehicles : "sở hữu"
+  users {
+    int id PK
+    text username UK
+    text password_hash
+    text full_name
+    text title
+    text unit
+    text role "authority hoặc officer"
+  }
+  sessions {
+    text token_hash PK
+    int user_id FK
+    timestamptz expires_at
+  }
+  cameras {
+    text camera_id PK
+    text name
+    text location
+    bool active
+  }
+  segments {
+    int id PK
+    text camera_id FK
+    timestamptz recorded_at
+    text video_path
+    bigint size_bytes
+    text submitted_via "web hoặc device"
+    int submitted_by FK
+    text state
+    int frames_done
+    int frames_total
+    text service_job_id
+    text failure
+    int case_count
+  }
+  cases {
+    int id PK
+    int segment_id FK
+    text event_id UK
+    text violation_type
+    text vehicle_class
+    timestamptz trigger_at
+    text why
+    jsonb needs_attention
+    text ocr_status
+    text ocr_text
+    text plate "biển số đã xác nhận"
+    text plate_source "ocr hoặc reviewer"
+    text status
+    int reviewer_id FK
+    text reject_reason
+    jsonb evidence
+    jsonb record "bản ghi gốc của dịch vụ"
+  }
+  case_events {
+    int id PK
+    int case_id FK
+    int actor_id FK
+    text kind
+    jsonb data
+    timestamptz at
+  }
+  fine_rules {
+    int id PK
+    text violation_type
+    text vehicle_category
+    text provision
+    bigint min_amount
+    bigint max_amount
+  }
+  legal_bases {
+    int id PK
+    int position UK
+    text text
+  }
+  decisions {
+    int id PK
+    text number
+    int year "cùng sequence là duy nhất"
+    int sequence
+    int case_id FK "duy nhất"
+    int issuer_id FK
+    jsonb issuer
+    jsonb owner
+    jsonb vehicle
+    jsonb violation
+    int fine_rule_id FK
+    bigint amount
+  }
+  owners {
+    int id PK
+    text full_name
+    date date_of_birth
+    text id_number UK
+    text address
+    text phone
+    text email
+  }
+  vehicles {
+    int id PK
+    text plate UK
+    text plate_display
+    text vehicle_type
+    text brand
+    text model
+    text color
+    int owner_id FK
+  }

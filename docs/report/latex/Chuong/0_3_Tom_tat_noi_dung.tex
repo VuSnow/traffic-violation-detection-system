@@ -1,0 +1,23 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large{\textbf{TÓM TẮT NỘI DUNG ĐỒ ÁN}}\\
+\end{center}
+\vspace{1cm}
+Camera giám sát giao thông ngày càng nhiều, nhưng phát hiện vi phạm từ video vẫn dựa nhiều vào cán bộ xem lại thủ công, tốn thời gian và khó mở rộng. Thị giác máy tính đã hỗ trợ phát hiện 
+Camera giám sát giao thông ngày càng nhiều, nhưng phát hiện vi phạm từ video vẫn dựa nhiều vào cán bộ xem lại thủ công, tốn thời gian và khó mở rộng. Thị giác máy tính đã hỗ trợ phát hiện và theo vết phương tiện, song xác định vi phạm còn phụ thuộc quỹ đạo và bối cảnh từng nút giao. Mô hình học trực tiếp hành vi vi phạm cần nhiều dữ liệu gán nhãn và khó giải thích, còn hệ thống tự động hoàn toàn dễ phạt nhầm.
+
+Đồ án kết hợp mô hình học sâu huấn luyện sẵn, luật tường minh trên quỹ đạo và kiểm duyệt của con người, vì cách này không cần dữ liệu vi phạm để huấn luyện, mọi kết luận đều giải thích được và người có thẩm quyền quyết định cuối cùng.
+
+Hệ thống gồm hai phần. Dịch vụ phát hiện dùng YOLO26 và OC-SORT để nhận diện, theo vết phương tiện, áp dụng luật vượt đèn đỏ và đi ngược chiều theo cấu hình từng camera, đọc biển số bằng biểu quyết trên nhiều khung hình, rồi xuất trường hợp chờ duyệt kèm video và ảnh bằng chứng. Ứng dụng kiểm duyệt (React, FastAPI, PostgreSQL) cho người có thẩm quyền xem bằng chứng, sửa biển số, xác nhận hoặc bác bỏ, tra cứu chủ xe trong sổ đăng ký mô phỏng và ban hành quyết định xử phạt.
+
+Đóng góp chính là quy trình hoàn chỉnh từ video đến quyết định xử phạt, trong đó hệ thống không tự kết luận vi phạm và các thành phần thay được qua cấu hình. Phát hiện và theo vết đạt độ phủ (recall) 0,937 và 0,918 trên hai video có nhãn chuẩn; luật vượt đèn đỏ đạt độ chính xác (precision) 13/13 và độ phủ 13/14 trên 15 đoạn video; mọi biển số được đánh dấu chắc chắn đều đúng; tốc độ xử lý khoảng 0,7 lần thời gian thực trên GPU L40S. Hạn chế chính là chưa đọc được biển số nhỏ, nhòe trong video thực tế.
+\begin{flushright}
+Sinh viên thực hiện\\
+\begin{tabular}{@{}c@{}}
+\textit{(Ký và ghi rõ họ tên)}
+\end{tabular}
+\end{flushright}
+
+\end{document}

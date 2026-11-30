@@ -1,0 +1,17 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  TQ["👤 Người có thẩm quyền"]
+  SDK["«hệ thống»<br/>Sổ đăng ký phương tiện"]
+
+  subgraph QD["Quản lý quyết định xử phạt"]
+    D1([Ban hành quyết định xử phạt])
+    D4([Tra cứu chủ phương tiện])
+    D2([Xem danh sách quyết định])
+    D3([Xem và in quyết định])
+  end
+
+  TQ --- D1
+  TQ --- D2
+  TQ --- D3
+  D1 -.->|«include»| D4
+  D4 --- SDK

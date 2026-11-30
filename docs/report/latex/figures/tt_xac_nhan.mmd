@@ -1,0 +1,27 @@
+%%{init: {"theme": "neutral"}}%%
+sequenceDiagram
+  autonumber
+  actor TQ as Người có thẩm quyền
+  participant W as Ứng dụng web
+  participant A as API kiểm duyệt
+  participant DB as PostgreSQL
+  participant R as Sổ đăng ký phương tiện
+  TQ->>W: Mở trường hợp chờ duyệt
+  W->>A: GET /api/cases/{id}
+  A->>DB: Đọc trường hợp
+  A-->>W: Bằng chứng, kết quả đọc biển số, cảnh báo
+  TQ->>W: Kiểm tra, nhập biển số, chọn Xác nhận
+  W->>A: POST /api/cases/{id}/approve
+  A->>A: Chuẩn hóa và kiểm tra biển số
+  A->>DB: UPDATE cases ... WHERE status = 'pending'
+  alt Người khác đã thao tác trước
+    A-->>W: 409 Conflict
+  else Cập nhật thành công
+    A->>DB: Ghi lịch sử thao tác
+    A-->>W: Trường hợp Đã xác nhận
+    W->>A: GET /api/cases/{id}/owner
+    A->>R: find(biển số đã xác nhận)
+    R-->>A: Phương tiện và chủ phương tiện, hoặc không có
+    A->>DB: Tìm khung tiền phạt
+    A-->>W: Chủ phương tiện, phương tiện, khung phạt, cảnh báo
+  end

@@ -1,0 +1,18 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  V["Video của một camera"] --> C{"Kích thước khung hình<br/>khớp frame_size?"}
+  C -->|không| X["Từ chối video"]
+  C -->|có| L["Đọc khung hình tiếp theo"]
+  L --> D["Phát hiện phương tiện"]
+  D --> T["Theo vết, nối thêm điểm vào quỹ đạo"]
+  L --> S["Đọc trạng thái từng cụm đèn<br/>tại vị trí khai báo trong signals"]
+  T --> E{"Hết video?"}
+  S --> E
+  E -->|chưa| L
+  E -->|rồi| M["Ước lượng chuyển động camera theo motion<br/>camera cố định: không biến đổi"]
+  M --> SM["Làm mượt trạng thái đèn<br/>bằng biểu quyết trên 7 khung hình"]
+  SM --> R1["Luật vượt đèn đỏ"]
+  M --> R2["Luật đi ngược chiều"]
+  R1 --> F["Các trường hợp nghi vi phạm"]
+  R2 --> F
+  F --> EV["Trích xuất bằng chứng, đọc biển số, tạo bản ghi chờ duyệt"]

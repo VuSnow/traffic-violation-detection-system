@@ -1,0 +1,19 @@
+%%{init: {"theme": "neutral"}}%%
+stateDiagram-v2
+  state "Đã nhận" as received
+  state "Chờ xử lý" as queued
+  state "Đang xử lý" as processing
+  state "Đang nhập kết quả" as importing
+  state "Hoàn tất" as done
+  state "Lỗi" as failed
+  [*] --> received: gửi video
+  received --> queued: dịch vụ nhận công việc
+  received --> failed: dịch vụ từ chối video
+  queued --> processing: dịch vụ bắt đầu xử lý
+  processing --> importing: dịch vụ xử lý xong
+  queued --> failed: công việc thất bại
+  processing --> failed: công việc thất bại
+  importing --> done: đã chép bằng chứng, tạo trường hợp
+  importing --> failed: kết quả đã bị xóa
+  done --> [*]
+  failed --> [*]

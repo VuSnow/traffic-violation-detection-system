@@ -1,0 +1,29 @@
+%%{init: {"theme": "neutral"}}%%
+sequenceDiagram
+  autonumber
+  actor TQ as Người có thẩm quyền
+  participant W as Ứng dụng web
+  participant A as API kiểm duyệt
+  participant DB as PostgreSQL
+  participant WK as Worker
+  participant S as Dịch vụ phát hiện
+  TQ->>W: Chọn camera, thời điểm, tệp video, Gửi video
+  W->>A: POST /api/segments
+  A->>S: GET /cameras
+  A->>A: Lưu tệp video vào kho
+  A->>DB: Thêm video, trạng thái Đã nhận
+  A-->>W: 202 Accepted
+  loop Mỗi vòng, mặc định 5 giây
+    WK->>DB: Tìm video Đã nhận
+    WK->>S: POST /jobs
+    S-->>WK: 202, mã công việc
+    WK->>DB: Chờ xử lý, lưu mã công việc
+    WK->>S: GET /jobs/{id}
+    S-->>WK: Trạng thái, giai đoạn, tiến độ
+    WK->>DB: Đang xử lý, cập nhật tiến độ
+  end
+  WK->>S: GET /jobs/{id}/records
+  WK->>S: GET /jobs/{id}/files/... (clip, ảnh, ảnh biển số)
+  WK->>DB: Tạo các trường hợp Chờ duyệt, video Hoàn tất
+  W->>A: GET /api/segments (làm mới định kỳ)
+  A-->>W: Trạng thái và số trường hợp

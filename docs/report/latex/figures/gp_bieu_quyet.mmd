@@ -1,0 +1,12 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Quỹ đạo của một phương tiện"] --> B["Chọn tối đa 12 khung hình xe hiện lớn nhất,<br/>cách nhau ít nhất 4 khung"]
+  B --> C["Cắt vùng xe, phát hiện biển số,<br/>chọn biển gần giữa cạnh dưới hộp bao"]
+  C -->|"không thấy biển ở khung nào"| NF["Không tìm thấy biển số"]
+  C --> D["Đọc ký tự trên từng khung"]
+  D --> E["Loại lần đọc kém: biển hẹp hơn 30 điểm ảnh,<br/>ít hơn 4 ký tự, ký tự kém chắc chắn nhất dưới 0,95"]
+  E --> F{"Còn lần đọc dùng được?"}
+  F -->|không| UR["Không đọc được"]
+  F -->|có| G{"Chuỗi nhiều phiếu nhất có ít nhất 2 phiếu<br/>và ít nhất 67% số lần đọc dùng được?"}
+  G -->|có| R["Đọc được"]
+  G -->|không| U["Chưa chắc chắn: chỉ là gợi ý"]

@@ -1,0 +1,14 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Quỹ đạo của một phương tiện"] --> B["Lấy điểm giữa cạnh đáy và cạnh đỉnh hộp bao,<br/>đổi về khung tham chiếu, lọc trung vị 0,15 giây"]
+  B --> C["Xét lần lượt mọi cửa sổ dài 2 giây"]
+  C --> D{"C1: trung điểm cửa sổ<br/>nằm trong một vùng đường?"}
+  D -->|không| C
+  D -->|có| E["Hướng được phép u tính theo điểm tụ,<br/>độ dịch chuyển d, quãng ngược chiều o = -d·u"]
+  E --> F{"C5: thấy xe ít nhất 80% cửa sổ<br/>và không hộp nào chạm mép ảnh?"}
+  F -->|không| NU["Cửa sổ không dùng được"]
+  F -->|có| G{"C2: lệch không quá 60 độ so với hướng ngược lại<br/>C3: o ít nhất 1 lần chiều cao hộp<br/>C4: cạnh đỉnh cũng đi ngược ít nhất 25% của o"}
+  G -->|"đạt cả ba"| P["Cửa sổ vi phạm"]
+  G -->|"không đạt"| OK["Cửa sổ dùng được, không vi phạm"]
+  P --> M["Gộp các cửa sổ vi phạm cùng vùng,<br/>cách nhau không quá 0,25 giây, thành một trường hợp"]
+  M --> V["Trường hợp nghi vi phạm"]

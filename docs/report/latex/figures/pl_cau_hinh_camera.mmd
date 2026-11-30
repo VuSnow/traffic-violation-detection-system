@@ -1,0 +1,22 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  CAM["Tệp cấu hình camera của dịch vụ phát hiện<br/>configs/cameras/mã_camera.yaml"]
+  GL["Tham số chung của các luật<br/>configs/tvd/rules.yaml"]
+  RV["Danh sách camera của hệ thống kiểm duyệt<br/>review/config/cameras.yaml"]
+  CAM --> ID["camera_id, frame_size"]
+  CAM --> MO["motion<br/>bỏ trống khi camera cố định"]
+  CAM --> SG["red_light.scene.signals<br/>reader, options, through, left"]
+  CAM --> RL["red_light.scene<br/>stop_line, lane_dividers, lane_direction_deg,<br/>traffic_direction, evaluable_x_max, signal_source"]
+  CAM --> WW["wrong_way.scene<br/>vanishing_point, regions"]
+  CAM --> OV["red_light.settings, wrong_way.settings<br/>ghi đè tham số chung cho riêng camera này"]
+  GL --> EF["Tham số hiệu lực của luật"]
+  OV --> EF
+  ID --> A0["Kiểm tra video tải lên,<br/>điều kiện chạm mép ảnh"]
+  MO --> A1["Bù chuyển động camera"]
+  SG --> A2["Đọc trạng thái đèn tín hiệu"]
+  A2 --> A3["Luật vượt đèn đỏ"]
+  RL --> A3
+  EF --> A3
+  WW --> A4["Luật đi ngược chiều"]
+  EF --> A4
+  RV --> A5["Hiển thị camera,<br/>in địa điểm trên quyết định xử phạt"]

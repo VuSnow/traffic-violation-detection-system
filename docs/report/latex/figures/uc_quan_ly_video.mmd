@@ -1,0 +1,24 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  ND["👤 Người dùng"]
+  CB["👤 Cán bộ nghiệp vụ"]
+  TQ["👤 Người có thẩm quyền"]
+  CAM["👤 Thiết bị camera"]
+
+  CB -->|kế thừa| ND
+  TQ -->|kế thừa| ND
+
+  subgraph QLV["Quản lý video"]
+    V1([Gửi video])
+    V2([Xem danh sách video và trạng thái xử lý])
+    V3([Xem chi tiết video])
+    V4([Xem video gốc])
+    V5([Xem các trường hợp vi phạm của video])
+  end
+
+  TQ --- V1
+  CAM --- V1
+  ND --- V2
+  ND --- V3
+  V4 -.->|«extend»| V3
+  V5 -.->|«extend»| V3

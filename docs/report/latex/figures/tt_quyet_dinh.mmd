@@ -1,0 +1,21 @@
+%%{init: {"theme": "neutral"}}%%
+sequenceDiagram
+  autonumber
+  actor TQ as Người có thẩm quyền
+  participant W as Ứng dụng web
+  participant A as API kiểm duyệt
+  participant DB as PostgreSQL
+  participant R as Sổ đăng ký phương tiện
+  TQ->>W: Chọn Lập quyết định xử phạt
+  W-->>TQ: Biểu mẫu, số tiền mặc định ở giữa khung
+  TQ->>W: Nhập số tiền, chọn Ban hành quyết định
+  W->>A: POST /api/cases/{id}/decision
+  A->>A: Kiểm tra trạng thái Đã xác nhận
+  A->>R: Tra cứu lại chủ phương tiện
+  A->>A: Kiểm tra số tiền nằm trong khung
+  A->>DB: Khóa tư vấn theo năm
+  A->>DB: UPDATE cases SET status = 'decided' WHERE status = 'approved'
+  A->>DB: Số thứ tự = số lớn nhất trong năm + 1
+  A->>DB: Thêm quyết định kèm bản sao thông tin, ghi lịch sử
+  A-->>W: 201 Created, số quyết định
+  TQ->>W: Mở trang quyết định, In hoặc Lưu PDF

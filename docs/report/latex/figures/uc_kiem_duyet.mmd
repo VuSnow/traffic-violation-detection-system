@@ -1,0 +1,32 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+  ND["👤 Người dùng"]
+  CB["👤 Cán bộ nghiệp vụ"]
+  TQ["👤 Người có thẩm quyền"]
+  SDK["«hệ thống»<br/>Sổ đăng ký phương tiện"]
+
+  CB -->|kế thừa| ND
+  TQ -->|kế thừa| ND
+
+  subgraph KD["Kiểm duyệt trường hợp vi phạm"]
+    U1([Xem danh sách trường hợp vi phạm])
+    U2([Lọc, tìm kiếm trường hợp vi phạm])
+    U3([Xem chi tiết và bằng chứng])
+    U4([Xem lịch sử thao tác])
+    U5([Xác nhận vi phạm])
+    U6([Bác bỏ trường hợp])
+    U7([Sửa biển số])
+    U8([Thu hồi xác nhận])
+    U9([Tra cứu chủ phương tiện])
+  end
+
+  ND --- U1
+  ND --- U3
+  U2 -.->|«extend»| U1
+  U4 -.->|«extend»| U3
+  TQ --- U5
+  TQ --- U6
+  TQ --- U7
+  TQ --- U8
+  TQ --- U9
+  U9 --- SDK

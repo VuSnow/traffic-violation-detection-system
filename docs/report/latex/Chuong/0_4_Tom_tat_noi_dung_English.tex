@@ -1,0 +1,16 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large{\textbf{ABSTRACT}}\\
+\end{center}
+\vspace{1cm}
+The number of traffic surveillance cameras keeps growing, yet detecting violations in their footage still relies largely on officers reviewing it by hand, which is slow and hard to scale. Computer vision can already detect and track vehicles, but deciding whether a vehicle has broken a rule depends on its trajectory and on the context of each intersection. Models that learn violations end to end need large amounts of labeled data and are hard to explain, while a fully automatic system risks issuing wrongful fines.
+
+This thesis combines pretrained deep learning models, explicit rules on vehicle trajectories, and human review, because the approach needs no violation data for training, every conclusion can be explained, and the final decision rests with an authorized official.
+
+The system has two parts. A detection service uses YOLO26 and OC-SORT to detect and track vehicles, applies red-light and wrong-way rules configured for each camera, reads license plates by voting across several frames, and outputs each case as pending review, with a video clip and evidence images. A review application (React, FastAPI, PostgreSQL) lets an authorized official examine the evidence, correct the plate, confirm or reject the case, look up the owner in a simulated vehicle register, and issue a penalty decision.
+
+The main contribution is a complete workflow from video to penalty decision, in which the system never confirms a violation on its own and each component can be replaced through configuration. Detection and tracking achieved recalls of 0.937 and 0.918 on two videos with ground-truth labels; the red-light rule achieved a precision of 13/13 and a recall of 13/14 on 15 video clips; every plate marked as certain was read correctly; and processing ran at about 0.7 times real-time speed on an NVIDIA L40S GPU. The main limitation is that small, blurred plates in real footage cannot yet be read.
+
+\end{document}

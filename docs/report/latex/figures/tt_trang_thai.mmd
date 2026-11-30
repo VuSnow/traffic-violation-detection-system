@@ -1,0 +1,14 @@
+%%{init: {"theme": "neutral"}}%%
+stateDiagram-v2
+  state "Chờ duyệt" as pending
+  state "Đã xác nhận" as approved
+  state "Đã bác bỏ" as rejected
+  state "Đã ra quyết định" as decided
+  [*] --> pending: nhập từ dịch vụ phát hiện
+  pending --> rejected: Bác bỏ, kèm lý do
+  pending --> approved: Xác nhận, kèm biển số
+  approved --> approved: Sửa biển số
+  approved --> rejected: Thu hồi xác nhận, kèm lý do
+  approved --> decided: Ban hành quyết định
+  rejected --> [*]
+  decided --> [*]

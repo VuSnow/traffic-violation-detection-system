@@ -1,0 +1,19 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Quỹ đạo sau khi nối, dài ít nhất 8 khung hình"] --> B["Đổi hộp bao về khung tham chiếu,<br/>lấy điểm giữa cạnh đáy, lọc trung vị 5 khung"]
+  B --> C["Khoảng cách có dấu tới vạch dừng:<br/>đuôi xe r, đầu xe f = r - e * h"]
+  C --> D{"Có khung mà f đổi<br/>từ dương sang không dương?"}
+  D -->|có| E1["Thời điểm vượt vạch:<br/>thấy đầu xe vượt"]
+  D -->|không| D2{"Quỹ đạo bắt đầu khi đầu xe đã qua vạch<br/>và thấy đuôi xe vượt vạch?"}
+  D2 -->|có| E2["Thời điểm vượt vạch:<br/>lúc đuôi xe qua vạch"]
+  D2 -->|không| D3{"Phiên bản 2 và đầu xe<br/>đã qua vạch từ đầu quỹ đạo?"}
+  D3 -->|không| N["Không có bản ghi"]
+  D3 -->|có| D4{"Ước lượng được?<br/>xe rời vạch đủ nhanh, đi thẳng,<br/>điểm vượt không quá 30 khung trước<br/>và vẫn nằm trong video"}
+  D4 -->|không| N
+  D4 -->|có| E3["Thời điểm vượt vạch: ước lượng"]
+  E1 --> X{"Điểm vượt nằm trong<br/>phạm vi của vạch dừng?"}
+  E2 --> X
+  E3 --> X
+  X -->|không| N
+  X -->|có| L["Xác định làn và nhóm đèn,<br/>lấy trạng thái đèn lúc vượt vạch"]
+  L --> K["Kết luận theo cây quyết định của Hình 5.1"]

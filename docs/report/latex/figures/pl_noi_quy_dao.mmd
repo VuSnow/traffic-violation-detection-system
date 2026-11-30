@@ -1,0 +1,13 @@
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Tập quỹ đạo của video"] --> B["Xét mọi cặp quỹ đạo A, B"]
+  B --> C{"B bắt đầu và kết thúc sau A,<br/>điểm đầu của B cách điểm cuối của A<br/>không quá 6 khung hình?"}
+  C -->|không| S["Không nối cặp này"]
+  C -->|có| D{"Hai điểm đó cách nhau không quá<br/>0,1 lần chiều cao hộp, và kích thước<br/>hai hộp chênh không quá 1,25 lần?"}
+  D -->|không| S
+  D -->|có| E["Cặp nối được, ghi lại độ lệch"]
+  E --> F{"Còn cặp nối được?"}
+  S --> F
+  F -->|có| G["Nối cặp có độ lệch nhỏ nhất<br/>thành một quỹ đạo A+B"]
+  G --> B
+  F -->|không| H["Tập quỹ đạo sau khi nối"]

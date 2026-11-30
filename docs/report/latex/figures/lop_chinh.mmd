@@ -1,0 +1,43 @@
+%%{init: {"theme": "neutral"}}%%
+classDiagram
+  direction LR
+  class ReviewService {
+    -settings
+    -cameras
+    -JobFolders folders
+    -JobStore store
+    -Pipeline pipeline
+    +submit(upload, filename, camera_id, recorded_at) Job
+    +status(job_id) Job
+    +records(job_id) dict
+    +file(job_id, path) Path
+    +run_next() Job
+    +remove_old() list
+    +health(worker_running) dict
+  }
+  class RedLightRule {
+    -RedLightScene scene
+    -RedLightSettings settings
+    +frame_observers() list
+    +evaluate(observation) RuleResult
+    +judge(observation, signals) RuleResult
+    +lane_of(x) str
+    +crossing(track_id, points, observation, signals) dict
+    +deduplicate(records, fps) list
+  }
+  class Worker {
+    -sessions
+    -DetectionClient detection
+    -Storage storage
+    -clock
+    +run_once()
+    +submit()
+    +follow()
+    +import_one()
+  }
+  ReviewService --> JobStore
+  ReviewService --> JobFolders
+  ReviewService --> Pipeline
+  Pipeline ..> RedLightRule : chạy luật
+  Worker --> DetectionClient
+  Worker --> Storage

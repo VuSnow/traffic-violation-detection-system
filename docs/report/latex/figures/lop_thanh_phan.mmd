@@ -1,0 +1,53 @@
+%%{init: {"theme": "neutral"}}%%
+classDiagram
+  direction LR
+  class Registry~T~ {
+    +register(name)
+    +create(name) T
+    +names() list
+  }
+  class BaseDetector {
+    <<abstract>>
+    +detect(frame) list~Detection~
+    +describe() dict
+  }
+  class BaseTracker {
+    <<abstract>>
+    +update(detections, frame) list~TrackedObject~
+    +reset()
+  }
+  class BaseMotionEstimator {
+    <<abstract>>
+    +estimate(reader, detections, start, stop) CameraMotion
+  }
+  class BaseSignalReader {
+    <<abstract>>
+    +read(image) str
+  }
+  class BaseRule {
+    <<abstract>>
+    +frame_observers() list~FrameObserver~
+    +evaluate(observation) RuleResult
+  }
+  class BasePlateModels {
+    <<abstract>>
+    +detect(image) list~PlateBox~
+    +recognize(plate) PlateText
+    +close()
+  }
+  BaseDetector <|-- YoloDetector
+  BaseTracker <|-- BoxmotTracker
+  BoxmotTracker <|-- ByteTrackTracker
+  BoxmotTracker <|-- OcSortTracker
+  BoxmotTracker <|-- BotSortTracker
+  BaseMotionEstimator <|-- FixedCamera
+  BaseMotionEstimator <|-- OrbMotionEstimator
+  BaseSignalReader <|-- LampReader
+  BaseSignalReader <|-- GlowReader
+  BaseRule <|-- RedLightRule
+  BaseRule <|-- WrongWayRule
+  BasePlateModels <|-- OnnxPlateModels
+  Registry ..> BaseDetector : tạo theo tên
+  Registry ..> BaseTracker : tạo theo tên
+  Registry ..> BaseRule : tạo theo tên
+  RedLightRule ..> BaseSignalReader : dùng

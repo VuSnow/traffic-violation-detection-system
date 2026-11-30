@@ -1,0 +1,44 @@
+%%{init: {"theme": "neutral"}}%%
+classDiagram
+  direction LR
+  class DetectionClient {
+    <<interface>>
+    +cameras() list~ServiceCamera~
+    +submit(video, camera_id, recorded_at) str
+    +job(job_id) JobStatus
+    +records(job_id) list
+    +download(job_id, path, target)
+    +health() str
+  }
+  class VehicleRegistry {
+    <<interface>>
+    +find(plate) Vehicle
+  }
+  class Worker {
+    +run_once()
+    +submit()
+    +follow()
+    +import_one()
+  }
+  class Storage {
+    +segment_video(segment_id, filename) str
+    +case_file(case_id, name) str
+    +save(source, relative, max_bytes) int
+    +delete_folder(relative)
+  }
+  class ReviewApi {
+    <<interface>>
+    +uploadSegment(upload, onProgress) Segment
+    +cases(filters) CasePage
+    +approve(id, body) Case
+    +reject(id, body) Case
+    +owner(id) OwnerLookup
+    +issueDecision(caseId, body) Decision
+  }
+  DetectionClient <|.. HttpDetectionClient
+  DetectionClient <|.. RecordedDetectionClient
+  VehicleRegistry <|.. SqlVehicleRegistry
+  ReviewApi <|.. createHttpApi
+  ReviewApi <|.. createFixtureApi
+  Worker --> DetectionClient
+  Worker --> Storage
