@@ -58,6 +58,8 @@ Dịch vụ phát hiện kiểm tra mọi tệp camera khi khởi động và t�
 \hline
 \ts{evaluable_x_max} & Hoành độ lớn nhất của đoạn vạch còn đánh giá được, ví dụ khi phần bên phải bị cột che; bỏ trống là cả chiều rộng ảnh & Mục~\ref{pl:den-do} & 1280 \\
 \hline
+\ts{right_turn_on_red} & Nút giao có cho phép rẽ phải khi đèn đỏ hay không: \ts{allowed} (mặc định) hoặc \ts{forbidden}; khi cấm, xe rẽ phải được xét như mọi lần vượt vạch khác & Mục~\ref{pl:den-do} & Cho phép \\
+\hline
 \ts{signal_source} & Nguồn của đèn tín hiệu: camera (mặc định) hay mô phỏng; chỉ được ghi vào bằng chứng và in lên video đầu ra & Mục~\ref{pl:den-do} & Camera \\
 \hline
 \ts{signals.reader}, \ts{signals.options} & Cách đọc đèn (\ts{lamps} hoặc \ts{glow}) và tham số chung cho mọi cụm đèn, ví dụ \ts{half} & Mục~\ref{pl:doc-den} & glow \\
@@ -87,7 +89,7 @@ Dịch vụ phát hiện kiểm tra mọi tệp camera khi khởi động và t�
 
 \subsection{Thiết lập một camera cố định}
 
-Việc thiết lập một camera cố định gồm tám bước, đều làm trên một khung hình chụp từ chính camera đó. (i) Lấy một khung hình ở đúng độ phân giải của camera và ghi kích thước vào \ts{frame_size}; vì camera cố định, khung hình nào cũng dùng được, nên chọn khung hình thấy rõ vạch dừng và có đèn đang sáng. (ii) Vẽ vạch dừng bằng các điểm dọc theo mép vạch, từ trái sang phải; vạch thẳng chỉ cần hai điểm, còn vạch bị biến dạng do ống kính hoặc do mặt đường cần thêm điểm. (iii) Ghi hoành độ của các vạch chia làn tại chỗ chúng gặp vạch dừng; nếu nút giao không có làn rẽ trái hoặc làn rẽ phải riêng, vạch chia làn đầu hoặc cuối được đặt ra ngoài phạm vi của vạch dừng. Đo hướng xe chạy dọc theo các làn đi thẳng thành góc \ts{lane_direction_deg}, và ghi chiều xe chạy so với camera; với camera nhìn về phía xe đến, đặt \ts{entry_offset} bằng 0 trong mục \ts{settings}, vì khi đó cạnh đáy của hộp bao đã là đầu xe. (iv) Khai báo đèn tín hiệu: chọn cách đọc \ts{lamps} khi camera quay ban ngày và từng bóng đèn đủ lớn, rồi ghi tâm của ba bóng đèn và chọn \ts{half} sao cho ô vuông đọc màu nằm gọn trong bóng; chọn \ts{glow} khi camera quay ban đêm, rồi ghi khung bao quanh quầng sáng của cả cụm đèn. Mỗi cụm đèn được xếp vào nhóm đi thẳng hoặc nhóm rẽ trái theo làn mà nó điều khiển. (v) Nếu một phần vạch dừng bị che, ghi \ts{evaluable_x_max}.
+Việc thiết lập một camera cố định gồm tám bước, đều làm trên một khung hình chụp từ chính camera đó. (i) Lấy một khung hình ở đúng độ phân giải của camera và ghi kích thước vào \ts{frame_size}; vì camera cố định, khung hình nào cũng dùng được, nên chọn khung hình thấy rõ vạch dừng và có đèn đang sáng. (ii) Vẽ vạch dừng bằng các điểm dọc theo mép vạch, từ trái sang phải; vạch thẳng chỉ cần hai điểm, còn vạch bị biến dạng do ống kính hoặc do mặt đường cần thêm điểm. (iii) Ghi hoành độ của các vạch chia làn tại chỗ chúng gặp vạch dừng; nếu nút giao không có làn rẽ trái hoặc làn rẽ phải riêng, vạch chia làn đầu hoặc cuối được đặt ra ngoài phạm vi của vạch dừng. Đo hướng xe chạy dọc theo các làn đi thẳng thành góc \ts{lane_direction_deg}, và ghi chiều xe chạy so với camera; với camera nhìn về phía xe đến, đặt \ts{entry_offset} bằng 0 trong mục \ts{settings}, vì khi đó cạnh đáy của hộp bao đã là đầu xe. (iv) Khai báo đèn tín hiệu: chọn cách đọc \ts{lamps} khi camera quay ban ngày và từng bóng đèn đủ lớn, rồi ghi tâm của ba bóng đèn và chọn \ts{half} sao cho ô vuông đọc màu nằm gọn trong bóng; chọn \ts{glow} khi camera quay ban đêm, rồi ghi khung bao quanh quầng sáng của cả cụm đèn. Mỗi cụm đèn được xếp vào nhóm đi thẳng hoặc nhóm rẽ trái theo làn mà nó điều khiển. (v) Nếu một phần vạch dừng bị che, ghi \ts{evaluable_x_max}; nếu tại nút giao xe không được rẽ phải khi đèn đỏ, đặt \ts{right_turn_on_red} là \ts{forbidden}.
 
 (vi) Với luật đi ngược chiều, xác định điểm tụ bằng giao điểm của hai mép đường kéo dài, rồi vẽ một đa giác cho từng phần đường có một chiều đi được phép, kèm chiều đó và sai số góc. (vii) Thêm camera vào danh sách camera của hệ thống kiểm duyệt với cùng mã, kèm tên và địa điểm, nạp lại danh sách, và khởi động lại dịch vụ phát hiện để dịch vụ đọc tệp camera mới. (viii) Chạy thử một video của camera và xem video đầu ra, trong đó vạch dừng được vẽ lên từng khung hình cùng trạng thái đèn mà hệ thống đọc được, để chỉnh lại các thông số bị lệch. Hình~\ref{fig:pl-vi-du} là tệp cấu hình của camera \ts{rlr_occasions-C}, một camera cố định quay ban đêm tại một ngã tư.
 
@@ -107,6 +109,7 @@ rules:
       lane_direction_deg: -24.0
       traffic_direction: away_from_camera
       evaluable_x_max: 1280
+      right_turn_on_red: allowed
       signals:
         reader: glow
         through:
@@ -120,7 +123,7 @@ rules:
 \label{fig:pl-vi-du}
 \end{figure}
 
-Trong tệp này, vạch dừng gồm sáu điểm vì vạch nghiêng xuống dần về phía bên phải ảnh và không hoàn toàn thẳng. Bốn vạch chia làn tạo ra năm làn: một làn rẽ trái bên trái hoành độ 420, ba làn đi thẳng và một làn rẽ phải từ hoành độ 1180. Hướng xe chạy là $-24^\circ$, tức là xe đi lên và hơi sang phải trong ảnh, ra xa camera. Vì ảnh ban đêm chỉ còn quầng sáng của đèn, đèn được đọc bằng cách \ts{glow}, với hai cụm đèn cho nhóm đi thẳng và một cụm cho nhóm rẽ trái. Tệp không khai báo \ts{motion} nên camera được coi là cố định, và không khai báo luật đi ngược chiều nên luật này không chạy với video của camera. Trong hệ thống kiểm duyệt, camera có tên “Camera C – Ngã tư Hoà Bình” cùng một địa điểm hư cấu.
+Trong tệp này, vạch dừng gồm sáu điểm vì vạch nghiêng xuống dần về phía bên phải ảnh và không hoàn toàn thẳng. Bốn vạch chia làn tạo ra năm làn: một làn rẽ trái bên trái hoành độ 420, ba làn đi thẳng và một làn rẽ phải từ hoành độ 1180. Hướng xe chạy là $-24^\circ$, tức là xe đi lên và hơi sang phải trong ảnh, ra xa camera. Xe được rẽ phải khi đèn đỏ (\ts{allowed}), vì việc này có thể hợp lệ ở nơi quay đoạn video. Vì ảnh ban đêm chỉ còn quầng sáng của đèn, đèn được đọc bằng cách \ts{glow}, với hai cụm đèn cho nhóm đi thẳng và một cụm cho nhóm rẽ trái. Tệp không khai báo \ts{motion} nên camera được coi là cố định, và không khai báo luật đi ngược chiều nên luật này không chạy với video của camera. Trong hệ thống kiểm duyệt, camera có tên “Camera C – Ngã tư Hoà Bình” cùng một địa điểm hư cấu.
 
 \subsection{Thông số trong một lượt xử lý video}
 
@@ -183,7 +186,7 @@ Mỗi camera chỉ khai báo một cách đọc, nên một camera quay cả ng�
 \section{Luật vượt đèn đỏ}
 \label{pl:den-do}
 
-Luật vượt đèn đỏ dùng các thông số \ts{stop_line}, \ts{lane_dividers}, \ts{lane_direction_deg}, \ts{traffic_direction}, \ts{evaluable_x_max} và \ts{signal_source} của camera, kích thước khung hình để xét hộp bao chạm mép, và trạng thái đèn của hai nhóm từ mục~\ref{pl:doc-den}. Luật xét lần lượt từng quỹ đạo và cho mỗi quỹ đạo vượt vạch một bản ghi với một trong tám kết luận; chỉ kết luận nghi vi phạm mới trở thành trường hợp gửi sang kiểm duyệt. Thuật toán~\ref{alg:pl-den-do} tóm tắt các bước cho một quỹ đạo, còn Bảng~\ref{tab:pl-tham-so-den-do} ở cuối mục liệt kê các tham số chung của luật.
+Luật vượt đèn đỏ dùng các thông số \ts{stop_line}, \ts{lane_dividers}, \ts{lane_direction_deg}, \ts{traffic_direction}, \ts{evaluable_x_max}, \ts{right_turn_on_red} và \ts{signal_source} của camera, kích thước khung hình để xét hộp bao chạm mép, và trạng thái đèn của hai nhóm từ mục~\ref{pl:doc-den}. Luật xét lần lượt từng quỹ đạo và cho mỗi quỹ đạo vượt vạch một bản ghi với một trong tám kết luận; chỉ kết luận nghi vi phạm mới trở thành trường hợp gửi sang kiểm duyệt. Thuật toán~\ref{alg:pl-den-do} tóm tắt các bước cho một quỹ đạo, còn Bảng~\ref{tab:pl-tham-so-den-do} ở cuối mục liệt kê các tham số chung của luật.
 
 \begin{algorithm}[htbp]
 \caption{Xét một quỹ đạo theo luật vượt đèn đỏ}
@@ -199,7 +202,7 @@ xác định làn theo $x^*$, nhóm đèn $g$ của làn và trạng thái $s = 
 \uNeuKhac{$x^* >$ \ts{evaluable_x_max}}{kết luận: không đánh giá được, vạch bị che\;}
 \uNeuKhac{$s$ là không xác định hoặc mâu thuẫn}{kết luận: không đánh giá được, đèn\;}
 \uNeuKhac{$s$ không phải đỏ}{kết luận: đèn không đỏ\;}
-\uNeuKhac{hướng đi sau vạch là rẽ phải}{kết luận: rẽ phải khi đèn đỏ\;}
+\uNeuKhac{hướng đi sau vạch là rẽ phải và camera cho phép rẽ phải khi đèn đỏ}{kết luận: rẽ phải khi đèn đỏ\;}
 \uNeuKhac{xe đã đi qua vạch}{kết luận: nghi vi phạm\;}
 \uNeuKhac{còn quá ít khung hình sau $t^*$, hoặc xe chưa đứng yên}{kết luận: không đánh giá được, hết quỹ đạo\;}
 \lKhac{kết luận: dừng trên vạch}
@@ -263,7 +266,7 @@ Xe được coi là đã đi qua vạch nếu sau thời điểm vượt vạch,
 
 \subsection{Kết luận và gộp trường hợp trùng}
 
-Bảng~\ref{tab:pl-ket-luan} liệt kê tám kết luận theo đúng thứ tự xét; kết luận đầu tiên có điều kiện thỏa mãn được chọn. Thứ tự này đặt các điều kiện về chất lượng dữ liệu lên trước: một lần vượt vạch chỉ được xét về đèn khi vị trí của xe đáng tin, và chỉ được xét về hướng đi khi đèn đọc được và đang đỏ. Kết luận đèn không đỏ bao gồm cả đèn vàng, nên luật hiện không gắn cờ xe vượt đèn vàng. Xe rẽ phải khi đèn đỏ không bị gắn cờ vì việc này có thể hợp lệ tùy cách tổ chức giao thông tại từng nút giao. Một xe chưa đi hẳn qua vạch khi quỹ đạo kết thúc chỉ được coi là dừng trên vạch khi đã đứng yên đủ lâu; nếu không, xe có thể vẫn đang chạy và chỉ bị mất dấu, nên kết luận là không đánh giá được. Cây quyết định tương ứng được trình bày ở Hình~\ref{fig:gp-luat-den-do}.
+Bảng~\ref{tab:pl-ket-luan} liệt kê tám kết luận theo đúng thứ tự xét; kết luận đầu tiên có điều kiện thỏa mãn được chọn. Thứ tự này đặt các điều kiện về chất lượng dữ liệu lên trước: một lần vượt vạch chỉ được xét về đèn khi vị trí của xe đáng tin, và chỉ được xét về hướng đi khi đèn đọc được và đang đỏ. Kết luận đèn không đỏ bao gồm cả đèn vàng, nên luật hiện không gắn cờ xe vượt đèn vàng. Rẽ phải khi đèn đỏ có hợp lệ hay không tùy cách tổ chức giao thông tại từng nút giao, nên điều này được khai báo cho từng camera bằng \ts{right_turn_on_red}. Mặc định xe rẽ phải khi đèn đỏ không bị gắn cờ; với \ts{forbidden}, bước xét hướng đi được bỏ qua, xe rẽ phải được xét tiếp như mọi lần vượt vạch khác, và lý do phát hiện ghi rõ xe đã rẽ phải. Một xe chưa đi hẳn qua vạch khi quỹ đạo kết thúc chỉ được coi là dừng trên vạch khi đã đứng yên đủ lâu; nếu không, xe có thể vẫn đang chạy và chỉ bị mất dấu, nên kết luận là không đánh giá được. Cây quyết định tương ứng được trình bày ở Hình~\ref{fig:gp-luat-den-do}.
 
 \begin{longtable}{|c|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{6.6cm}|}
 \caption{Các kết luận của luật vượt đèn đỏ theo thứ tự xét}
@@ -286,7 +289,7 @@ Bảng~\ref{tab:pl-ket-luan} liệt kê tám kết luận theo đúng thứ tự
 \hline
 4 & Đèn không đỏ (\ts{signal_not_red}) & Đèn xanh hoặc vàng \\
 \hline
-5 & Rẽ phải khi đèn đỏ (\ts{right_turn_on_red}) & Hướng đi sau vạch là rẽ phải \\
+5 & Rẽ phải khi đèn đỏ (\ts{right_turn_on_red}) & Hướng đi sau vạch là rẽ phải, và camera cho phép rẽ phải khi đèn đỏ \\
 \hline
 6 & Nghi vi phạm (\ts{candidate}) & Xe đã đi qua vạch \\
 \hline

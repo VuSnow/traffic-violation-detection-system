@@ -6,7 +6,7 @@ flowchart TB
   CAM --> ID["camera_id, frame_size"]
   CAM --> MO["motion<br/>bỏ trống khi camera cố định"]
   CAM --> SG["red_light.scene.signals<br/>reader, options, through, left"]
-  CAM --> RL["red_light.scene<br/>stop_line, lane_dividers, lane_direction_deg,<br/>traffic_direction, evaluable_x_max, signal_source"]
+  CAM --> RL["red_light.scene<br/>stop_line, lane_dividers, lane_direction_deg,<br/>traffic_direction, evaluable_x_max,<br/>right_turn_on_red, signal_source"]
   CAM --> WW["wrong_way.scene<br/>vanishing_point, regions"]
   CAM --> OV["red_light.settings, wrong_way.settings<br/>ghi đè tham số chung cho riêng camera này"]
   GL --> EF["Tham số hiệu lực của luật"]
