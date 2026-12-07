@@ -10,6 +10,7 @@ rules:
       lane_direction_deg: -24.0
       traffic_direction: away_from_camera
       evaluable_x_max: 1280
+      right_turn_on_red: allowed              # may be legal where this was filmed; "forbidden" judges a right turn like any crossing
       signals:
         reader: glow                          # at night only the lamp's glow can be read
         through:                              # mast heads 2 and 3

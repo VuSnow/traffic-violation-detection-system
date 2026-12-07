@@ -4,7 +4,7 @@ A crossing of the stop line is a candidate only if all of these hold:
 
 - the signal of the vehicle's lane is readable and red when the vehicle enters;
 - the vehicle travels on past the line (one that stops on the line is not flagged);
-- it does not turn right (a right turn on red may be legal);
+- it does not turn right, unless the camera's scene says a right turn on red is forbidden there;
 - its box does not touch the image border, and it crosses the part of the line that can be judged.
 
 When information is missing, the crossing is not evaluable, never a violation. Version 2 of the rule
@@ -64,6 +64,7 @@ class RedLightScene(StrictModel):
     lane_direction_deg: float                         # Direction of travel in the image, in degrees, with y pointing down.
     traffic_direction: Literal["away_from_camera", "toward_camera"]
     evaluable_x_max: float | None = None              # Crossings right of this cannot be judged, for example behind a pole.
+    right_turn_on_red: Literal["allowed", "forbidden"] = "allowed"  # Forbidden: a right turn is judged like any other crossing.
     signal_source: str = "camera"
     signals: SignalHeads
 
@@ -280,7 +281,7 @@ class RedLightRule(BaseRule):
             verdict = UNKNOWN_SIGNAL
         elif state != "red":
             verdict = COMPLIANT
-        elif movement == "right":
+        elif movement == "right" and scene.right_turn_on_red == "allowed":
             verdict = RIGHT_TURN
         elif passed:
             verdict = CANDIDATE
@@ -310,6 +311,8 @@ class RedLightRule(BaseRule):
 
     def _finding(self, record: dict, points: list[TrackPoint], fps: float) -> Finding:
         entered = "Estimated to have entered, while hidden from view," if record["entry_estimated"] else "Entered"
+        went_on = ("turned right past the stop line, where a right turn on red is not allowed" if record["movement"] == "right"
+                   else "continued past the stop line")
         return Finding(
             rule=self.name,
             track_id=record["track_id"],
@@ -318,7 +321,7 @@ class RedLightRule(BaseRule):
             trigger_frame=record["frame"],
             end_frame=points[-1].frame_index,
             why=(f"{entered} in lane '{record['lane']}' while the {record['signal_group']} signal was red "
-                 f"({record['state_for_frames'] / fps:.1f} s after it was first seen in that state), and continued past the stop line."),
+                 f"({record['state_for_frames'] / fps:.1f} s after it was first seen in that state), and {went_on}."),
             evidence={
                 **{k: record[k] for k in ("x", "lane", "signal_group", "signal_state", "movement", "entry_seen", "entry_estimated", "box_xyxy")},
                 "signal_source": self.scene.signal_source,

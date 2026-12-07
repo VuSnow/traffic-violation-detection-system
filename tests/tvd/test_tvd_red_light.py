@@ -72,6 +72,26 @@ def test_a_right_turn_on_red_is_not_a_candidate():
     assert judge(car_up(60, turn_right_after=35)).verdict_counts() == {"right_turn_on_red": 1}
 
 
+def test_a_right_turn_on_red_is_allowed_unless_the_camera_says_otherwise():
+    allowed = judge(car_up(60, turn_right_after=40), scene={**SCENE, "right_turn_on_red": "allowed"})
+    assert allowed.verdict_counts() == judge(car_up(60, turn_right_after=40)).verdict_counts() == {"right_turn_on_red": 1}
+
+
+def test_where_a_right_turn_on_red_is_forbidden_it_is_judged_like_any_crossing():
+    result = judge(car_up(60, turn_right_after=40), scene={**SCENE, "right_turn_on_red": "forbidden"})
+    assert result.verdict_counts() == {"candidate": 1}
+    assert result.records[0]["movement"] == "right"
+    (finding,) = result.findings
+    assert finding.why == ("Entered in lane 'through' while the through signal was red (1.3 s after it was first seen in that state), "
+                           "and turned right past the stop line, where a right turn on red is not allowed.")
+
+
+def test_where_a_right_turn_on_red_is_forbidden_a_vehicle_must_still_pass_the_line():
+    # It turns with its rear only a third of its height past the line: as for a vehicle going straight, that is not enough.
+    forbidden = {**SCENE, "right_turn_on_red": "forbidden"}
+    assert judge(car_up(60, turn_right_after=35), scene=forbidden).verdict_counts() == {"not_evaluable_ended": 1}
+
+
 def test_a_box_at_the_image_border_cannot_be_judged():
     assert judge(car_up(x=598)).verdict_counts() == {"not_evaluable_border": 1}
 
@@ -98,6 +118,7 @@ def test_the_rule_reads_the_signals_itself_during_the_pass():
     ({"settings": {"pass_margin": -1}}, "settings.pass_margin: Input should be greater than or equal to 0"),
     ({"scene": {"stop_line": [[640, 200], [0, 200]]}}, "scene.stop_line: Value error, x must increase from left to right"),
     ({"scene": {"signals": {"reader": "laser", "through": [{}]}}}, "Unknown signal reader 'laser'"),
+    ({"scene": {"right_turn_on_red": "sometimes"}}, "scene.right_turn_on_red: Input should be 'allowed' or 'forbidden'"),
 ])
 def test_a_wrong_setting_is_named(change, message):
     with pytest.raises(ValueError, match=message):  # ConfigError is a ValueError.
